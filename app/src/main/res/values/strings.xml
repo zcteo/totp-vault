@@ -1,0 +1,116 @@
+<resources>
+    <string name="app_name">身份验证器</string>
+
+    <string name="action_back">返回</string>
+    <string name="action_next">下一个</string>
+    <string name="action_done">完成</string>
+    <string name="action_close">关闭</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_delete">删除</string>
+    <string name="action_save">保存</string>
+    <string name="action_settings">设置</string>
+    <string name="action_sort">排序</string>
+    <string name="sort_saved">排序已保存</string>
+    <string name="sort_banner_text">排序模式：拖动条目调整顺序</string>
+    <string name="action_export_qr">导出二维码</string>
+    <string name="action_open_settings">前往设置</string>
+    <string name="action_grant_camera">授予相机权限</string>
+    <string name="action_retry_auth">验证身份</string>
+    <string name="unnamed_entry">未命名</string>
+
+    <string name="title_main">身份验证器</string>
+    <string name="action_add_account">添加账户</string>
+    <string name="add_scan_qr">扫描二维码</string>
+    <string name="add_manual_entry">输入设置密钥</string>
+    <string name="add_scan_image">从图片选择</string>
+    <string name="export_all">全部导出</string>
+
+    <string name="empty_list_title">还没有账户</string>
+    <string name="empty_list_body">点击右下角「+」添加账户：扫描二维码，或输入设置密钥。</string>
+
+    <string name="lock_title">验证身份后可查看验证码</string>
+    <string name="lock_hint">需要验证锁屏密码或生物识别</string>
+    <string name="auth_title">验证身份</string>
+    <string name="auth_subtitle_open">解锁验证码列表</string>
+    <string name="auth_subtitle_export">导出二维码前需要验证</string>
+
+    <string name="vault_load_failed">无法读取数据：%1$s</string>
+    <string name="no_entries">还没有验证码</string>
+    <string name="duplicate_entry">已存在相同的验证码</string>
+    <string name="entry_added">已添加：%1$s</string>
+    <string name="saved">已保存</string>
+    <string name="code_copied">已复制验证码</string>
+    <string name="deleted">已删除</string>
+    <string name="image_decode_failed">图片中未找到二维码</string>
+    <string name="save_failed">保存失败：%1$s</string>
+    <string name="secret_invalid">密钥不是有效的 Base32</string>
+    <string name="period_invalid">周期必须在 1–300 秒之间</string>
+    <string name="name_required">请至少填写名称或账户</string>
+
+    <string name="delete_title">删除验证码</string>
+    <string name="delete_message">删除后无法恢复，确定要删除吗？</string>
+
+    <string name="title_add_manual">手动添加</string>
+    <string name="title_confirm_add">确认添加</string>
+    <string name="title_edit_entry">编辑验证码</string>
+    <string name="title_export_qr">导出二维码</string>
+    <string name="title_export_all">全部导出</string>
+    <string name="export_progress">第 %1$d / %2$d 个</string>
+    <string name="export_hint">使用另一台设备的 TOTP 应用扫描此二维码</string>
+    <string name="export_all_hint">依次扫描二维码，完成后点击「下一个」</string>
+    <string name="export_qr_content_description">TOTP 导出二维码</string>
+
+    <string name="form_issuer_label">名称</string>
+    <string name="form_account_label">账户</string>
+    <string name="form_secret_label">密钥（Base32）</string>
+    <string name="form_algorithm_label">算法</string>
+    <string name="advanced_settings">高级设置</string>
+    <string name="form_digits_label">位数</string>
+    <string name="form_period_label">周期（秒）</string>
+    <string name="algorithm_sha1">SHA1</string>
+    <string name="algorithm_sha256">SHA256</string>
+    <string name="algorithm_sha512">SHA512</string>
+    <string name="digits_6">6 位</string>
+    <string name="digits_8">8 位</string>
+
+    <string name="camera_permission_title">需要相机权限</string>
+    <string name="camera_permission_body">用于扫描 TOTP 二维码，不会保存或上传相机画面。</string>
+    <string name="camera_permission_denied_title">相机权限已被拒绝</string>
+    <string name="camera_permission_settings_body">请到系统应用详情中允许相机权限，然后返回本页继续扫码。</string>
+    <string name="camera_unavailable">无法打开相机</string>
+    <string name="not_totp_qr">这不是 TOTP 二维码</string>
+    <string name="unsupported_qr">无法识别二维码：%1$s</string>
+    <string name="scan_title">扫码添加</string>
+    <string name="scan_hint">对准 TOTP 二维码，自动识别</string>
+
+    <string name="settings_title">设置</string>
+    <string name="settings_block_screenshots_title">禁止截屏</string>
+    <string name="settings_block_screenshots_summary">开启后应用内页面禁止截屏和最近任务预览</string>
+    <string name="settings_export_all_summary">验证身份后逐条展示全部账户的导出二维码</string>
+    <string name="settings_about_title">关于</string>
+    <string name="settings_about_summary">导出验证说明、数据安全说明</string>
+    <string name="about_title">关于</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="settings_auth_on_open_title">打开应用时验证身份</string>
+    <string name="settings_auth_on_open_summary">开启后，冷启动或离开应用超过 60 秒再回来时需要验证锁屏密码或生物识别</string>
+    <string name="settings_export_note_title">导出始终需要验证身份</string>
+    <string name="settings_export_note_body">单个条目导出二维码，以及「全部导出」在开始前都需要验证锁屏密码或生物识别。</string>
+    <string name="settings_security_note_title">数据安全</string>
+    <string name="settings_security_note_body">条目数据使用 AES-256-GCM 加密后保存在应用私有目录；主加密 key 生成并保存在 AndroidKeyStore（设备支持时优先使用 StrongBox 安全芯片），不可导出。卸载应用或清除数据会永久删除已保存的验证码。</string>
+    <string name="need_device_lock">请先在系统设置中设置锁屏密码</string>
+</resources>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

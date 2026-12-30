@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/edit_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/toolbar_height"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
+
+        <ImageView
+            android:id="@+id/back_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_back"
+            android:padding="12dp"
+            android:src="@drawable/ic_back"
+            android:tint="@color/primary" />
+
+        <TextView
+            android:id="@+id/page_title"
+            style="@style/PageTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/title_edit_entry" />
+
+        <TextView
+            android:id="@+id/save_button"
+            style="@style/ButtonText"
+            android:text="@string/action_save" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/FormLabel"
+                    android:paddingTop="0dp"
+                    android:text="@string/form_issuer_label" />
+
+                <EditText
+                    android:id="@+id/issuer_edit"
+                    style="@style/FormInput"
+                    android:inputType="text"
+                    android:singleLine="true" />
+
+                <TextView
+                    style="@style/FormLabel"
+                    android:text="@string/form_account_label" />
+
+                <EditText
+                    android:id="@+id/account_edit"
+                    style="@style/FormInput"
+                    android:inputType="textEmailAddress"
+                    android:singleLine="true" />
+
+                <LinearLayout
+                    android:id="@+id/advanced_fields"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/FormLabel"
+                        android:text="@string/form_secret_label" />
+
+                <EditText
+                    android:id="@+id/secret_edit"
+                    style="@style/FormInput"
+                    android:fontFamily="monospace"
+                    android:inputType="textNoSuggestions|textCapCharacters"
+                    android:singleLine="true" />
+
+                <LinearLayout
+                    android:id="@+id/advanced_toggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="44dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/DashboardText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/advanced_settings"
+                        android:textColor="@color/primary"
+                        android:textSize="15sp" />
+
+                    <ImageView
+                        android:id="@+id/advanced_arrow"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:importantForAccessibility="no"
+                        android:rotation="90"
+                        android:src="@drawable/ic_chevron"
+                        android:tint="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/advanced_section"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/FormLabel"
+                        android:paddingTop="0dp"
+                        android:text="@string/form_algorithm_label" />
+
+                    <RadioGroup
+                        android:id="@+id/algorithm_group"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/algorithm_sha1"
+                            style="@style/RadioOption"
+                            android:text="@string/algorithm_sha1" />
+
+                        <RadioButton
+                            android:id="@+id/algorithm_sha256"
+                            style="@style/RadioOption"
+                            android:text="@string/algorithm_sha256" />
+
+                        <RadioButton
+                            android:id="@+id/algorithm_sha512"
+                            style="@style/RadioOption"
+                            android:text="@string/algorithm_sha512" />
+                    </RadioGroup>
+
+                    <TextView
+                        style="@style/FormLabel"
+                        android:text="@string/form_digits_label" />
+
+                    <RadioGroup
+                        android:id="@+id/digits_group"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/digits_6"
+                            style="@style/RadioOption"
+                            android:text="@string/digits_6" />
+
+                        <RadioButton
+                            android:id="@+id/digits_8"
+                            style="@style/RadioOption"
+                            android:text="@string/digits_8" />
+                    </RadioGroup>
+
+                    <TextView
+                        style="@style/FormLabel"
+                        android:text="@string/form_period_label" />
+
+                    <EditText
+                        android:id="@+id/period_edit"
+                        style="@style/FormInput"
+                        android:inputType="number"
+                        android:singleLine="true" />
+                </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/export_button"
+                style="@style/ButtonTonal"
+                android:layout_width="match_parent"
+                android:layout_marginTop="16dp"
+                android:text="@string/action_export_qr" />
+
+            <TextView
+                android:id="@+id/delete_button"
+                style="@style/ButtonDanger"
+                android:layout_width="match_parent"
+                android:layout_marginTop="4dp"
+                android:text="@string/action_delete" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
+
+
+
+

@@ -1,0 +1,18 @@
+<resources>
+    <color name="background">#F2F5FA</color>
+    <color name="card">#FFFFFF</color>
+    <color name="primary">#4285F4</color>
+    <color name="primary_container">#D3E3FD</color>
+    <color name="code_blue">#1565C0</color>
+    <color name="text">#1F1F1F</color>
+    <color name="muted">#5F6368</color>
+    <color name="ripple">#1F4285F4</color>
+    <color name="failure">#B3261E</color>
+    <color name="ring_track">#DCE3EC</color>
+    <color name="input">#EEF2F9</color>
+    <color name="divider">#E5E8EF</color>
+</resources>
+
+
+
+
