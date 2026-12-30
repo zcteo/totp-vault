@@ -13,6 +13,7 @@
     <string name="sort_saved">排序已保存</string>
     <string name="sort_banner_text">排序模式：拖动条目调整顺序</string>
     <string name="action_export_qr">导出二维码</string>
+    <string name="action_copy_text">复制文本</string>
     <string name="action_open_settings">前往设置</string>
     <string name="action_grant_camera">授予相机权限</string>
     <string name="action_retry_auth">验证身份</string>
@@ -40,6 +41,7 @@
     <string name="entry_added">已添加：%1$s</string>
     <string name="saved">已保存</string>
     <string name="code_copied">已复制验证码</string>
+    <string name="text_copied">已复制文本</string>
     <string name="deleted">已删除</string>
     <string name="image_decode_failed">图片中未找到二维码</string>
     <string name="save_failed">保存失败：%1$s</string>
@@ -56,7 +58,7 @@
     <string name="title_export_qr">导出二维码</string>
     <string name="title_export_all">全部导出</string>
     <string name="export_progress">第 %1$d / %2$d 个</string>
-    <string name="export_hint">使用另一台设备的 TOTP 应用扫描此二维码</string>
+    <string name="export_hint">点击二维码切换屏幕亮度</string>
     <string name="export_all_hint">依次扫描二维码，完成后点击「下一个」</string>
     <string name="export_qr_content_description">TOTP 导出二维码</string>
 

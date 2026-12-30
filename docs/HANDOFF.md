@@ -9,7 +9,7 @@
   - 主页：白卡（无阴影）三元素布局——名称 + 账户同行、验证码（`roboto-flex` 700、34sp、`#1565C0`、6/8 位分别固定 130/170dp 宽）+ `CountdownRingView`（24dp、细环、中心数字、顺时针收、间距 12dp）+ 右侧 chevron；点击验证码复制（toast「已复制验证码」）；点击卡片进编辑；
   - 编辑：已有条目只显示名称/账户（`advanced_fields` 隐藏），可导出二维码（需验证）、删除；保存 toast「已保存」、删除 toast「已删除」；无输入框 hint、无底部说明文案；
   - 排序：顶栏 `ic_sort` 进入排序模式 → 顶部 `sort_banner`（「排序模式：拖动条目调整顺序」+「完成」）→ 按下超 touchSlop 即拖动（`startDragAndDrop`），越过目标 30%（`DRAG_SWAP_RATIO=0.3`）换位，`while` 连跨，160ms 换位动画，被拖位置显示虚线占位卡（`bg_card_placeholder`），松手 `ACTION_DROP` 立即恢复 + 后台线程保存顺序（`VaultStore.reorder`）；
-  - 导出：设置 →「全部导出」→ 验证后逐条（「下一个」/「完成」）；导出页不调亮度；截屏由全局「禁止截屏」开关控制；
+  - 导出：设置 →「全部导出」→ 验证后逐条（「下一个」/「完成」）；二维码下方「复制文本」按钮复制当前条目的 otpauth 文本；点击二维码切换最高亮度、再点还原；截屏由全局「禁止截屏」开关控制；
   - 设置：开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）+ 行「全部导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
   - 打开主页验证：冷启动或退到后台 > 60 秒回前台时验证（`TotpApp` 前景/背景计数 + `AuthGate.requiresAuth`）；
   - AndroidKeyStore 主 key（StrongBox 优先）+ AES-256-GCM 存储（`vault.bin`，JSON 结构 id/issuer/account/secret/algorithm/digits/period）；
@@ -21,7 +21,7 @@
 ### TOTP 与 otpauth
 
 - `TotpGenerator`：RFC 6238（HmacSHA1/256/512 + 动态截断），`digits` 6..8，`period` 1..300；`remainingSeconds` 返回 1..period；`formatForDisplay` 把 6/8 位码分成两段（`123 456` / `1234 5678`）。
-- `OtpauthUri.build`：`otpauth://totp/{issuer}:{account}?secret=..&issuer=..&algorithm=..&digits=..&period=..`，issuer/account 完整百分号编码，secret 大写无填充；issuer 为空时不带 `issuer` 参数。
+- `OtpauthUri.build`：`otpauth://totp/{issuer}:{account}?secret=..[&issuer=..][&algorithm=..][&digits=..][&period=..]`，issuer/account 完整百分号编码，secret 大写无填充；issuer 为空时不带 `issuer` 参数；algorithm=SHA1、digits=6、period=30 为默认值时不写入 query（解析端缺省即默认值）。
 - `OtpauthUri.parse`：只接受 `otpauth://totp/...`；拒绝 hotp、空/非法 secret、非法 digits/period；label 形如 `issuer:account` 时冒号前为 issuer、后为 account，query 的 `issuer` 参数优先于 label 前缀；label 无冒号时整段视为 account（`?` 前的内容默认填入「账户」栏，名称留空）；缺省 algorithm=SHA1、digits=6、period=30。
 - `Base32`：RFC 4648 无填充大写编码；解码容忍小写、空格、`-`、`=`；`normalize` 返回规范形式或 null。
 
@@ -71,7 +71,7 @@
   - 输入框无 hint（`form_*_hint` 已删）、无底部说明文案（`form_note` 已删）。
   - 保存成功（add/update）→ toast「已保存」并 `finish()`；删除成功 → toast「已删除」；重复/校验失败有 toast。
   - 键盘：root insets 监听设置 `padding`，底部取 `max(bars.bottom, ime.bottom)`（判断**四个方向** padding 是否变化再 `setPadding`，勿只判断 bottom，否则 gesture nav 下 top padding 不生效）；IME 弹出时 `view.post { currentFocus.requestRectangleOnScreen(...) }` 把聚焦输入框滚到键盘上方。
-- **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；全部导出顺序与主页列表一致；不调整屏幕亮度；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
+- **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；全部导出顺序与主页列表一致；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
 - **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「全部导出」（空列表 toast「还没有验证码」，否则验证身份后启动 `ExportQrActivity` MODE_ALL）、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
 - **`AboutActivity`**：浅蓝圆底锁图标 + `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
 - **`ScanActivity`**：黑色预览 + 居中 240dp 方框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；无权限时浅色引导页（圆底锁图标 + 按钮）；识别后跳 `EntryEditActivity` 确认。
@@ -84,7 +84,7 @@
 | `MainActivity.kt` | 主页列表、倒计时刷新、验证码复制、FAB 菜单、从图片选择、排序模式（拖动/动画/占位/保存顺序）、主页验证锁屏 |
 | `ScanActivity.kt` | Camera2 预览 + ZXing 解码 otpauth 二维码 → 跳确认添加页 |
 | `EntryEditActivity.kt` | 条目编辑（仅名称/账户）、删除、手动添加/扫码确认添加（高级设置折叠）、IME insets |
-| `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程） |
+| `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制 otpauth 文本） |
 | `SettingsActivity.kt` | 两个开关（打开验证/禁止截屏）、全部导出入口、关于入口 |
 | `AboutActivity.kt` | 应用名/版本、导出验证说明、数据安全说明 |
 | `ScreenPolicy.kt` | 按 `Prefs.blockScreenshots` 统一给 Activity 加/去 `FLAG_SECURE` |
@@ -95,7 +95,7 @@
 | `QrCodec.kt` | ZXing 二维码生成、Y 平面解码、Bitmap 解码 |
 | `CountdownRingView.kt` | 条目倒计时环（细环 + 中心数字 + 顺时针收） |
 | `Prefs.kt` | `require_auth_on_open`、`block_screenshots` |
-| `app/src/test/.../TotpTest.kt` | RFC 6238 向量、Base32、otpauth 往返单元测试（10 个） |
+| `app/src/test/.../TotpTest.kt` | RFC 6238 向量、Base32、otpauth 往返单元测试（11 个） |
 
 ## 维护注意
 
@@ -121,6 +121,8 @@
   8. 「禁止截屏」开/关切换立即生效；开启时导出页等无法截屏、最近任务不显示内容；
   9. 杀掉进程重启后数据仍在（AndroidKeyStore 主 key 正常解密）；
   10. StrongBox 设备确认主 key 生成在 StrongBox，不支持时回退 TEE；`adb shell dumpsys keystore` 可辅助确认；
-  11. 旋转屏幕（导出页 index 保持、编辑页内容）。
+  11. 旋转屏幕（导出页 index 保持、编辑页内容）；
+  12. 导出页「复制文本」：剪贴板为当前条目的 otpauth URI（与二维码内容一致），toast「已复制文本」；全部导出翻页后复制内容随当前条目变化；
+  13. 导出页点击二维码：屏幕亮度切到最高，再点一次恢复系统亮度；旋转屏幕后亮度状态保持。
 
 

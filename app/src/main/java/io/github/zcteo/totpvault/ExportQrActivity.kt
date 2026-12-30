@@ -1,10 +1,13 @@
 package io.github.zcteo.totpvault
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -13,6 +16,7 @@ import android.widget.Toast
  * 导出标准 TOTP 二维码：
  * - MODE_SINGLE：单个条目（进入前已验证）；
  * - MODE_ALL：全部导出，从第一个条目开始，用户扫码后点击“下一个”直到“完成”。
+ * 二维码下方有「复制文本」按钮，复制当前条目的 otpauth URI 文本。
  */
 class ExportQrActivity : Activity() {
 
@@ -22,10 +26,12 @@ class ExportQrActivity : Activity() {
     private lateinit var progressView: TextView
     private lateinit var hintView: TextView
     private lateinit var nextButton: TextView
+    private lateinit var copyButton: TextView
 
     private var modeAll = false
     private var items: List<TotpEntry> = emptyList()
     private var index = 0
+    private var bright = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +48,7 @@ class ExportQrActivity : Activity() {
         progressView = findViewById(R.id.export_progress)
         hintView = findViewById(R.id.export_hint)
         nextButton = findViewById(R.id.next_button)
+        copyButton = findViewById(R.id.copy_button)
 
         findViewById<View>(R.id.back_button).setOnClickListener { finish() }
         nextButton.setOnClickListener {
@@ -53,8 +60,12 @@ class ExportQrActivity : Activity() {
             }
         }
 
+        copyButton.setOnClickListener { copyCurrentText() }
+        findViewById<View>(R.id.qr_card).setOnClickListener { toggleBrightness() }
+
         modeAll = intent.getStringExtra(EXTRA_MODE) == MODE_ALL
         index = savedInstanceState?.getInt(KEY_INDEX, 0) ?: 0
+        bright = savedInstanceState?.getBoolean(KEY_BRIGHT, false) ?: false
         titleView.setText(if (modeAll) R.string.title_export_all else R.string.title_export_qr)
         hintView.setText(if (modeAll) R.string.export_all_hint else R.string.export_hint)
         loadItems()
@@ -65,6 +76,7 @@ class ExportQrActivity : Activity() {
         }
         index = index.coerceIn(0, items.size - 1)
         showCurrent()
+        applyBrightness()
     }
 
     override fun onResume() {
@@ -77,6 +89,7 @@ class ExportQrActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(KEY_INDEX, index)
+        outState.putBoolean(KEY_BRIGHT, bright)
         super.onSaveInstanceState(outState)
     }
 
@@ -108,6 +121,30 @@ class ExportQrActivity : Activity() {
         }
     }
 
+    /** 复制当前条目的 otpauth 文本（与二维码内容一致）。 */
+    private fun copyCurrentText() {
+        if (index !in items.indices) return
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("otpauth", OtpauthUri.build(items[index])))
+        toast(getString(R.string.text_copied))
+    }
+
+    /** 点击二维码切换最高亮度，再次点击还原为系统亮度。 */
+    private fun toggleBrightness() {
+        bright = !bright
+        applyBrightness()
+    }
+
+    private fun applyBrightness() {
+        val attrs = window.attributes
+        attrs.screenBrightness = if (bright) {
+            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+        } else {
+            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        window.attributes = attrs
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun toast(message: String) {
@@ -120,6 +157,7 @@ class ExportQrActivity : Activity() {
         const val MODE_SINGLE = "single"
         const val MODE_ALL = "all"
         private const val KEY_INDEX = "index"
+        private const val KEY_BRIGHT = "bright"
     }
 }
 

@@ -4,6 +4,9 @@ package io.github.zcteo.totpvault
 object OtpauthUri {
     private const val SCHEME_PREFIX = "otpauth://"
     private const val HEX = "0123456789ABCDEF"
+    private const val DEFAULT_ALGORITHM = "SHA1"
+    private const val DEFAULT_DIGITS = 6
+    private const val DEFAULT_PERIOD = 30
 
     data class Data(
         val issuer: String,
@@ -54,13 +57,13 @@ object OtpauthUri {
         val secret = Base32.normalize(secretRaw)
             ?: throw IllegalArgumentException("二维码密钥不是有效的 Base32")
 
-        val algorithm = TotpAlgorithm.fromId(params["algorithm"]?.takeIf { it.isNotBlank() } ?: "SHA1")
+        val algorithm = TotpAlgorithm.fromId(params["algorithm"]?.takeIf { it.isNotBlank() } ?: DEFAULT_ALGORITHM)
         val digits = params["digits"]?.trim()?.takeIf { it.isNotEmpty() }?.let {
             it.toIntOrNull() ?: throw IllegalArgumentException("位数无效：$it")
-        } ?: 6
+        } ?: DEFAULT_DIGITS
         val period = params["period"]?.trim()?.takeIf { it.isNotEmpty() }?.let {
             it.toIntOrNull() ?: throw IllegalArgumentException("周期无效：$it")
-        } ?: 30
+        } ?: DEFAULT_PERIOD
         TotpEntry.requireValid(digits, period)
 
         return Data(
@@ -84,9 +87,10 @@ object OtpauthUri {
         val sb = StringBuilder("otpauth://totp/").append(label)
         sb.append("?secret=").append(encode(entry.secret))
         if (issuer.isNotEmpty()) sb.append("&issuer=").append(encode(issuer))
-        sb.append("&algorithm=").append(entry.algorithm.id)
-        sb.append("&digits=").append(entry.digits)
-        sb.append("&period=").append(entry.period)
+        // 默认参数（SHA1 / 6 位 / 30 秒）不写入 query，解析端缺省即默认值
+        if (entry.algorithm != TotpAlgorithm.SHA1) sb.append("&algorithm=").append(entry.algorithm.id)
+        if (entry.digits != DEFAULT_DIGITS) sb.append("&digits=").append(entry.digits)
+        if (entry.period != DEFAULT_PERIOD) sb.append("&period=").append(entry.period)
         return sb.toString()
     }
 

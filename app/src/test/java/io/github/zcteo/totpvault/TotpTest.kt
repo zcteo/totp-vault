@@ -113,6 +113,35 @@ class TotpTest {
     }
 
     @Test
+    fun otpauthBuildOmitsDefaultParams() {
+        val e = TotpEntry(
+            id = "id2",
+            issuer = "Acme",
+            account = "user",
+            secret = "JBSWY3DPEHPK3PXP",
+            algorithm = TotpAlgorithm.SHA1,
+            digits = 6,
+            period = 30
+        )
+        val uri = OtpauthUri.build(e)
+        assertEquals("otpauth://totp/Acme:user?secret=JBSWY3DPEHPK3PXP&issuer=Acme", uri)
+        val parsed = OtpauthUri.parse(uri)
+        assertEquals(TotpAlgorithm.SHA1, parsed.algorithm)
+        assertEquals(6, parsed.digits)
+        assertEquals(30, parsed.period)
+
+        val onlyDigits = OtpauthUri.build(e.copy(digits = 8))
+        assertTrue(onlyDigits.contains("digits=8"))
+        assertFalse(onlyDigits.contains("algorithm="))
+        assertFalse(onlyDigits.contains("period="))
+
+        val custom = OtpauthUri.build(e.copy(algorithm = TotpAlgorithm.SHA256, digits = 8, period = 60))
+        assertTrue(custom.contains("algorithm=SHA256"))
+        assertTrue(custom.contains("digits=8"))
+        assertTrue(custom.contains("period=60"))
+    }
+
+    @Test
     fun otpauthParseGoogleStyle() {
         val parsed = OtpauthUri.parse(
             "otpauth://totp/ACME%20Co:john.doe@email.com?secret=HXDMVJECJJWSRB3HWIZR4IFUGFTMXBOZ&issuer=ACME%20Co&algorithm=SHA1&digits=6&period=30"
