@@ -10,6 +10,7 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.multi.qrcode.QRCodeMultiReader
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
@@ -57,6 +58,40 @@ object QrCodec {
             reader.decodeWithState(bitmap2).text
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** 多码解码结果：二维码文本 + 中心坐标（luma 像素坐标）。 */
+    data class QrHit(val text: String, val centerX: Float, val centerY: Float)
+
+    /** 一帧内检测多个二维码（QRCodeMultiReader），返回文本与中心坐标（luma 坐标系）；失败返回空列表。 */
+    fun decodeMultiLuma(luma: ByteArray, width: Int, height: Int): List<QrHit> {
+        return try {
+            val source = PlanarYUVLuminanceSource(luma, width, height, 0, 0, width, height, false)
+            val bitmap = BinaryBitmap(HybridBinarizer(source))
+            val hints = mapOf(
+                DecodeHintType.TRY_HARDER to true,
+                DecodeHintType.CHARACTER_SET to "UTF-8"
+            )
+            val results = QRCodeMultiReader().decodeMultiple(bitmap, hints) ?: return emptyList()
+            results.mapNotNull { r ->
+                val text = r.text ?: return@mapNotNull null
+                val pts = r.resultPoints
+                if (pts == null || pts.isEmpty()) return@mapNotNull null
+                var minX = Float.MAX_VALUE
+                var maxX = -Float.MAX_VALUE
+                var minY = Float.MAX_VALUE
+                var maxY = -Float.MAX_VALUE
+                for (pt in pts) {
+                    if (pt.x < minX) minX = pt.x
+                    if (pt.x > maxX) maxX = pt.x
+                    if (pt.y < minY) minY = pt.y
+                    if (pt.y > maxY) maxY = pt.y
+                }
+                QrHit(text, (minX + maxX) / 2f, (minY + maxY) / 2f)
+            }
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 

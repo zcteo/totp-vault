@@ -57,6 +57,12 @@
         android:textColor="#FFFFFF"
         android:textSize="15sp" />
 
+    <io.github.zcteo.totpvault.QrOverlayView
+        android:id="@+id/qr_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/permission_view"
         android:layout_width="match_parent"

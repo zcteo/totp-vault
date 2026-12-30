@@ -39,6 +39,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
     private lateinit var permissionTitle: TextView
     private lateinit var permissionBody: TextView
     private lateinit var permissionButton: TextView
+    private lateinit var overlay: QrOverlayView
 
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
@@ -52,7 +53,12 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
     private var permissionDenied = false
     private var permanentlyDenied = false
     private var previewSize: Size? = null
+    private var previewRotation = 0
     private var previewRotated = true
+    @Volatile
+    private var selectionMode = false
+    @Volatile
+    private var suppressMultiUntil = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +75,9 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         permissionTitle = findViewById(R.id.permission_title)
         permissionBody = findViewById(R.id.permission_body)
         permissionButton = findViewById(R.id.permission_button)
+        overlay = findViewById(R.id.qr_overlay)
+        overlay.onSelect = { text -> selectMultiTarget(text) }
+        overlay.onCancel = { cancelMultiSelection() }
 
         findViewById<View>(R.id.back_button).setOnClickListener { finish() }
         permissionButton.setOnClickListener {
@@ -89,7 +98,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         super.onResume()
         startBackgroundThread()
         updatePermissionUi()
-        if (hasCameraPermission() && preview.isAvailable) startCamera()
+        if (!selectionMode && hasCameraPermission() && preview.isAvailable) startCamera()
     }
 
     override fun onPause() {
@@ -200,7 +209,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             return
         }
         previewSize = size
-        previewRotated = isPreviewRotated(characteristics)
+        updatePreviewRotation(characteristics)
         applyPreviewTransform()
         val texture = preview.surfaceTexture ?: return
         texture.setDefaultBufferSize(size.width, size.height)
@@ -302,7 +311,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             null
         } ?: return
         try {
-            if (handled) return
+            if (handled || selectionMode) return
             val now = SystemClock.elapsedRealtime()
             if (now - lastDecodeAt < DECODE_INTERVAL_MS) return
             lastDecodeAt = now
@@ -330,16 +339,24 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
                     }
                 }
             }
-            val text = QrCodec.decodeLuma(luma, width, height) ?: return
-            if (!text.startsWith("otpauth://", ignoreCase = true)) {
+            val hits = QrCodec.decodeMultiLuma(luma, width, height)
+            if (hits.isEmpty()) return
+            val otp = hits.filter { it.text.startsWith("otpauth://", ignoreCase = true) }
+            if (otp.isEmpty()) {
                 if (!nonOtpWarned) {
                     nonOtpWarned = true
                     mainHandler.post { toast(getString(R.string.not_totp_qr)) }
                 }
                 return
             }
-            handled = true
-            mainHandler.post { handleResult(text) }
+            if (otp.size == 1) {
+                if (selectionMode) return
+                handled = true
+                mainHandler.post { handleResult(otp[0].text) }
+            } else {
+                if (SystemClock.elapsedRealtime() < suppressMultiUntil) return
+                mainHandler.post { showMultiSelection(otp) }
+            }
         } catch (_: Exception) {
         } finally {
             try {
@@ -366,7 +383,73 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         finish()
     }
 
-    private fun isPreviewRotated(characteristics: CameraCharacteristics): Boolean {
+    private fun selectMultiTarget(text: String) {
+        if (handled) return
+        handled = true
+        selectionMode = false
+        overlay.setTargets(emptyList())
+        handleResult(text)
+    }
+
+    private fun cancelMultiSelection() {
+        selectionMode = false
+        suppressMultiUntil = SystemClock.elapsedRealtime() + MULTI_SUPPRESS_MS
+        overlay.setTargets(emptyList())
+        if (hasCameraPermission() && preview.isAvailable) startCamera()
+    }
+
+    private fun showMultiSelection(hits: List<QrCodec.QrHit>) {
+        if (isFinishing || isDestroyed || handled) return
+        val targets = hits.mapNotNull { hit ->
+            val pos = mapToView(hit.centerX, hit.centerY) ?: return@mapNotNull null
+            if (pos[0] < 0f || pos[0] > preview.width || pos[1] < 0f || pos[1] > preview.height) {
+                return@mapNotNull null
+            }
+            QrOverlayView.Target(hit.text, pos[0], pos[1])
+        }
+        if (targets.isEmpty()) return
+        selectionMode = true
+        closeCamera() // 冻结当前预览画面并停止后续解码
+        overlay.setTargets(targets)
+    }
+
+    /** 把相机 luma 坐标映射到 TextureView 屏幕坐标（考虑旋转与 cover 缩放裁剪）。 */
+    private fun mapToView(lx: Float, ly: Float): FloatArray? {
+        val size = previewSize ?: return null
+        val bw = size.width.toFloat()
+        val bh = size.height.toFloat()
+        val dx: Float
+        val dy: Float
+        when (previewRotation) {
+            90 -> {
+                dx = bh - ly
+                dy = lx
+            }
+            180 -> {
+                dx = bw - lx
+                dy = bh - ly
+            }
+            270 -> {
+                dx = ly
+                dy = bw - lx
+            }
+            else -> {
+                dx = lx
+                dy = ly
+            }
+        }
+        val dispW = if (previewRotated) bh else bw
+        val dispH = if (previewRotated) bw else bh
+        val vw = preview.width.toFloat()
+        val vh = preview.height.toFloat()
+        if (vw <= 0f || vh <= 0f) return null
+        val scale = maxOf(vw / dispW, vh / dispH)
+        val offsetX = (vw - dispW * scale) / 2f
+        val offsetY = (vh - dispH * scale) / 2f
+        return floatArrayOf(offsetX + dx * scale, offsetY + dy * scale)
+    }
+
+    private fun updatePreviewRotation(characteristics: CameraCharacteristics) {
         val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
         val displayDegrees = when (windowManager.defaultDisplay.rotation) {
             Surface.ROTATION_90 -> 90
@@ -374,7 +457,8 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             Surface.ROTATION_270 -> 270
             else -> 0
         }
-        return ((sensor - displayDegrees + 360) % 360) % 180 != 0
+        previewRotation = (sensor - displayDegrees + 360) % 360
+        previewRotated = previewRotation % 180 != 0
     }
 
     /** 预览按屏幕比例等比缩放并居中裁剪（cover），避免与 TextureView 尺寸不一致时被拉伸变形。 */
@@ -429,7 +513,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
         startBackgroundThread()
-        if (hasCameraPermission()) startCamera()
+        if (!selectionMode && hasCameraPermission()) startCamera()
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
@@ -448,6 +532,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         private const val DECODE_INTERVAL_MS = 150L
         private const val KEY_PERMISSION_DENIED = "permission_denied"
         private const val KEY_PERMANENTLY_DENIED = "permanently_denied"
+        private const val MULTI_SUPPRESS_MS = 2000L
     }
 }
 

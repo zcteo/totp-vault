@@ -48,8 +48,8 @@
 ### 二维码
 
 - 生成：`QrCodec.encode(text, sizePx)`，ZXing `QRCodeWriter`，纠错级别 M，`MARGIN=4`，固定黑白（不随主题变化）。
-- 解码：`QrCodec.decodeLuma(luma, w, h)`（相机 Y 平面）与 `QrCodec.decodeBitmap(bitmap)`（相册图片，`RGBLuminanceSource`）；`PlanarYUVLuminanceSource` + `HybridBinarizer` + `MultiFormatReader`（`TRY_HARDER`）。
-- `ScanActivity`：Camera2 `ImageReader`（`YUV_420_888`）取 Y 平面，每 150ms 解码一帧；识别到 `otpauth://` 后不直接保存，而是带 `EXTRA_PREFILL_URI` 跳到 `EntryEditActivity` 确认编辑页（标题「确认添加」，预填名称/账户/密钥/算法/位数/周期），用户点保存后才写入；非 otpauth 只提示一次“这不是 TOTP 二维码”。
+- 解码：`QrCodec.decodeMultiLuma(luma, w, h)`（相机 Y 平面，`QRCodeMultiReader.decodeMultiple`，返回文本 + 中心坐标 luma 坐标，支持单码/多码）、`QrCodec.decodeLuma(luma, w, h)`（单码 `MultiFormatReader`，保留）与 `QrCodec.decodeBitmap(bitmap)`（相册图片，`RGBLuminanceSource`）；`PlanarYUVLuminanceSource` + `HybridBinarizer`（`TRY_HARDER`）。
+- `ScanActivity`：Camera2 `ImageReader`（`YUV_420_888`）取 Y 平面，每 150ms 用 `decodeMultiLuma` 解码一帧：只检测到 1 个 `otpauth://` 码时自动带 `EXTRA_PREFILL_URI` 跳 `EntryEditActivity` 确认编辑页（标题「确认添加」，预填名称/账户/密钥/算法/位数/周期），用户点保存后才写入；检测到 ≥2 个 `otpauth://` 码时进入多码选择态：`selectionMode=true` 并 `closeCamera()` 冻结当前预览画面、停止后续解码，覆盖 `QrOverlayView`（画面变暗 + 每个码中心画可点击圆形箭头 + 顶部「取消」+ 底部「扫描到多个二维码，请选择一个打开」），点箭头用对应 URI 跳确认页；点「取消」或空白处隐藏遮罩、`startCamera()` 恢复预览，且 2 秒（`MULTI_SUPPRESS_MS`）内不再弹多码选择；luma 坐标经 `mapToView`（`previewRotation` 旋转 + cover 缩放裁剪）映射为 `TextureView` 屏幕坐标；非 otpauth 只提示一次“这不是 TOTP 二维码”。
 - 「从图片选择」（主页 FAB 菜单）：`ACTION_GET_CONTENT` 选图 → 按需 `inSampleSize` 缩小 → `QrCodec.decodeBitmap` → 仅接受 `otpauth://totp/...` → 去重后直接保存并 toast「已添加：<名称>」。
 - 相机输出尺寸选 `width*height <= 1280*960` 中最大者，否则取最小；预览用 `TextureView.setTransform`（`setRectToRect` + cover `postScale`）按显示比例等比缩放居中裁剪，避免与 TextureView 尺寸不一致时被拉伸变形（按 `SENSOR_ORIENTATION` 与屏幕旋转判断显示宽高是否交换）。
 
@@ -74,7 +74,7 @@
 - **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；全部导出顺序与主页列表一致；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
 - **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「全部导出」（空列表 toast「还没有验证码」，否则验证身份后启动 `ExportQrActivity` MODE_ALL）、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
 - **`AboutActivity`**：应用图标（`ic_launcher`，96dp）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
-- **`ScanActivity`**：黑色预览 + 居中 240dp 方框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；进入页面无相机权限时自动 `requestPermissions` 弹系统权限请求，被拒绝后才显示浅色引导页（圆底锁图标 + 「相机权限已被拒绝」；可再询问时按钮「授予相机权限」，永久拒绝时按钮「前往设置」）；`permissionDenied` / `permanentlyDenied` 随 `onSaveInstanceState` 保存；识别后跳 `EntryEditActivity` 确认。
+- **`ScanActivity`**：黑色预览 + 居中 240dp 方框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；进入页面无相机权限时自动 `requestPermissions` 弹系统权限请求，被拒绝后才显示浅色引导页（圆底锁图标 + 「相机权限已被拒绝」；可再询问时按钮「授予相机权限」，永久拒绝时按钮「前往设置」）；`permissionDenied` / `permanentlyDenied` 随 `onSaveInstanceState` 保存；检测到多个 otpauth 码时冻结画面并显示 `QrOverlayView` 选择遮罩（变暗 + 二维码中心圆形箭头 + 顶部「取消」+ 底部提示），点箭头跳 `EntryEditActivity` 确认。
 - **桌面图标**：`drawable/ic_launcher.xml` 为 adaptive-icon，白色背景 + 锁形主体图标（顶部弧 + 心形收底锁形轮廓 + 四层渐变圆叠层，`group scale 0.61875 / translate 24.3`），颜色：顶弧 `#215694`、锁身 `#0078D4 → #1A508B`、深色层 `#000D3F` 系列、内部两个亮色圆渐变 `#7AE2CB → #27A08D`。没有 monochrome 层（`ic_launcher_foreground.xml` 已删除），开启主题图标时保持原彩色图标。
 
 ### 代码结构
@@ -82,7 +82,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `MainActivity.kt` | 主页列表、倒计时刷新、验证码复制、FAB 菜单、从图片选择、排序模式（拖动/动画/占位/保存顺序）、主页验证锁屏 |
-| `ScanActivity.kt` | Camera2 预览 + ZXing 解码 otpauth 二维码 → 跳确认添加页 |
+| `ScanActivity.kt` | Camera2 预览 + ZXing 解码 otpauth 二维码（多码时冻结画面、覆盖选择遮罩）→ 跳确认添加页 |
 | `EntryEditActivity.kt` | 条目编辑（仅名称/账户）、删除、手动添加/扫码确认添加（高级设置折叠）、IME insets |
 | `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制 otpauth 文本） |
 | `SettingsActivity.kt` | 两个开关（打开验证/禁止截屏）、全部导出入口、关于入口 |
@@ -92,10 +92,12 @@
 | `TotpGenerator.kt` / `Base32.kt` / `OtpauthUri.kt` / `TotpEntry.kt` | TOTP 算法、Base32、otpauth URI 编解码、条目模型 |
 | `MasterKey.kt` / `VaultStore.kt` | AndroidKeyStore 主 key、AES-GCM 加密存储、重复判定、`reorder` |
 | `AuthGate.kt` | 生物识别 / 锁屏密码验证与 60 秒前后台宽限 |
-| `QrCodec.kt` | ZXing 二维码生成、Y 平面解码、Bitmap 解码 |
+| `QrCodec.kt` | ZXing 二维码生成、Y 平面单码/多码解码、Bitmap 解码 |
+| `QrOverlayView.kt` | 扫码页多码选择遮罩（变暗、二维码中心圆形箭头、取消、底部提示） |
 | `CountdownRingView.kt` | 条目倒计时环（细环 + 中心数字 + 顺时针收） |
 | `Prefs.kt` | `require_auth_on_open`、`block_screenshots` |
 | `app/src/test/.../TotpTest.kt` | RFC 6238 向量、Base32、otpauth 往返单元测试（11 个） |
+| `app/src/test/.../QrCodecTest.kt` | 多码 luma 解码单元测试（3 个） |
 
 ## 维护注意
 
@@ -125,6 +127,7 @@
   12. 导出页「复制文本」：剪贴板为当前条目的 otpauth URI（与二维码内容一致），toast「已复制文本」；全部导出翻页后复制内容随当前条目变化；
   13. 导出页点击二维码：屏幕亮度切到最高，再点一次恢复系统亮度；旋转屏幕后亮度状态保持；
   14. 首页无条目时显示空态（二维码图标 +「还没有账户」+ 说明）；条目卡片三行显示（名称 18sp / 账户 / 验证码 + 圆环）；
-  15. 首次进入扫码页自动弹相机权限请求；拒绝后显示「相机权限已被拒绝」（可再询问时「授予相机权限」，永久拒绝时「前往设置」）。
+  15. 首次进入扫码页自动弹相机权限请求；拒绝后显示「相机权限已被拒绝」（可再询问时「授予相机权限」，永久拒绝时「前往设置」）；
+  16. 相机画面内有 2 个以上 otpauth 二维码：画面冻结变暗、每个码中心出现圆形箭头；点箭头进对应确认页；点「取消」/空白处恢复预览且 2 秒内不再弹；只有 1 个码时仍自动跳转。
 
 

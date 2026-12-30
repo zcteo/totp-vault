@@ -83,6 +83,7 @@
     <string name="unsupported_qr">无法识别二维码：%1$s</string>
     <string name="scan_title">扫码添加</string>
     <string name="scan_hint">对准 TOTP 二维码，自动识别</string>
+    <string name="scan_multi_qr_hint">扫描到多个二维码，请选择一个打开</string>
 
     <string name="settings_title">设置</string>
     <string name="settings_block_screenshots_title">禁止截屏</string>
