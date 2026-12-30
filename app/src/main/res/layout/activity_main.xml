@@ -7,7 +7,6 @@
     android:orientation="vertical">
 
     <LinearLayout
-        android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="@dimen/toolbar_height"
         android:gravity="center_vertical"
@@ -98,13 +97,17 @@
                 android:paddingBottom="96dp"
                 android:scrollbars="none" />
 
+            <!-- paddingBottom 额外加大，补偿上方 toolbar 高度，使空态略高于整屏中心（视觉居中） -->
             <LinearLayout
                 android:id="@+id/empty_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="32dp"
+                android:paddingStart="32dp"
+                android:paddingTop="32dp"
+                android:paddingEnd="32dp"
+                android:paddingBottom="240dp"
                 android:visibility="gone">
 
                 <ImageView
@@ -113,7 +116,7 @@
                     android:background="@drawable/bg_circle_light"
                     android:importantForAccessibility="no"
                     android:padding="26dp"
-                    android:src="@drawable/ic_lock"
+                    android:src="@drawable/ic_qr_code"
                     android:tint="@color/primary" />
 
                 <TextView
@@ -127,12 +130,6 @@
                     android:layout_marginTop="4dp"
                     android:gravity="center"
                     android:text="@string/empty_list_body" />
-
-                <TextView
-                    android:id="@+id/empty_add_button"
-                    style="@style/ButtonFilled"
-                    android:layout_marginTop="20dp"
-                    android:text="@string/action_add_account" />
             </LinearLayout>
         </LinearLayout>
 

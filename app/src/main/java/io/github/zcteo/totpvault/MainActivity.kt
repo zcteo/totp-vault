@@ -111,7 +111,6 @@ class MainActivity : Activity() {
             closeFabMenu()
             startActivity(Intent(this, EntryEditActivity::class.java))
         }
-        findViewById<View>(R.id.empty_add_button).setOnClickListener { openFabMenu() }
         findViewById<View>(R.id.settings_button).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }

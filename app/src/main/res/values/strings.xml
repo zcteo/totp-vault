@@ -27,7 +27,7 @@
     <string name="export_all">全部导出</string>
 
     <string name="empty_list_title">还没有账户</string>
-    <string name="empty_list_body">点击右下角「+」添加账户：扫描二维码，或输入设置密钥。</string>
+    <string name="empty_list_body">点击右下角「+」添加账户</string>
 
     <string name="lock_title">验证身份后可查看验证码</string>
     <string name="lock_hint">需要验证锁屏密码或生物识别</string>
