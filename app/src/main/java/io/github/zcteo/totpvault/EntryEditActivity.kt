@@ -26,6 +26,7 @@ class EntryEditActivity : Activity() {
     private lateinit var exportButton: View
     private lateinit var deleteButton: View
     private var entryId: String? = null
+    private var saving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,6 +128,7 @@ class EntryEditActivity : Activity() {
     }
 
     private fun save() {
+        if (saving) return
         val secret = Base32.normalize(secretEdit.text.toString())
         if (secret == null) {
             toast(getString(R.string.secret_invalid))
@@ -149,22 +151,19 @@ class EntryEditActivity : Activity() {
             toast(getString(R.string.name_required))
             return
         }
+        val id = entryId
+        val entry = TotpEntry(id ?: UUID.randomUUID().toString(), issuer, account, secret, algorithm, digits, period)
+        saving = true
+        // VaultStore 立即更新内存缓存，加密与写盘在内部后台线程完成
         try {
-            val id = entryId
-            if (id == null) {
-                val entry = TotpEntry(UUID.randomUUID().toString(), issuer, account, secret, algorithm, digits, period)
-                if (!VaultStore.add(this, entry)) {
-                    toast(getString(R.string.duplicate_entry))
-                    return
-                }
-            } else {
-                val entry = TotpEntry(id, issuer, account, secret, algorithm, digits, period)
-                if (!VaultStore.update(this, entry)) {
-                    toast(getString(R.string.duplicate_entry))
-                    return
-                }
+            val ok = if (id == null) VaultStore.add(this, entry) else VaultStore.update(this, entry)
+            if (!ok) {
+                saving = false
+                toast(getString(R.string.duplicate_entry))
+                return
             }
         } catch (e: Exception) {
+            saving = false
             toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
             return
         }
@@ -194,17 +193,23 @@ class EntryEditActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.delete_title)
             .setMessage(R.string.delete_message)
-            .setPositiveButton(R.string.action_delete) { _, _ ->
-                try {
-                    VaultStore.delete(this, id)
-                    toast(getString(R.string.deleted))
-                    finish()
-                } catch (e: Exception) {
-                    toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
-                }
-            }
+            .setPositiveButton(R.string.action_delete) { _, _ -> deleteEntry(id) }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
+    }
+
+    private fun deleteEntry(id: String) {
+        if (saving) return
+        saving = true
+        try {
+            VaultStore.delete(this, id)
+        } catch (e: Exception) {
+            saving = false
+            toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
+            return
+        }
+        toast(getString(R.string.deleted))
+        finish()
     }
 
     @Deprecated("Deprecated in Java")

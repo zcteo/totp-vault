@@ -69,7 +69,7 @@
   - 手动添加（均无）：标题「手动添加」；显示名称、账户、密钥（`secret_edit`，monospace，自动大写）+「高级设置」折叠行（`advanced_toggle` + `advanced_arrow`，点击展开/收起 `advanced_section`，箭头 90°↔270°）：算法（SHA1/SHA256/SHA512）、位数（6/8）、周期（秒）；隐藏导出/删除。
   - 扫码确认（`EXTRA_PREFILL_URI`）：标题「确认添加」，按 URI 预填全部字段（模式同手动添加）。
   - 输入框无 hint（`form_*_hint` 已删）、无底部说明文案（`form_note` 已删）。
-  - 保存成功（add/update）→ toast「已保存」并 `finish()`；删除成功 → toast「已删除」；重复/校验失败有 toast。
+  - 保存成功（add/update）→ 立即 toast「已保存」并 `finish()`（不等待写盘）；删除成功 → 立即 toast「已删除」并 `finish()`；重复/校验失败有 toast；`saving` 标志防重复点击。`VaultStore` 写操作立即更新内存缓存，加密 + fsync 由内部单线程队列异步执行，写盘失败在主线程 toast「保存失败」。
   - 键盘：root insets 监听设置 `padding`，底部取 `max(bars.bottom, ime.bottom)`（判断**四个方向** padding 是否变化再 `setPadding`，勿只判断 bottom，否则 gesture nav 下 top padding 不生效）；IME 弹出时 `view.post { currentFocus.requestRectangleOnScreen(...) }` 把聚焦输入框滚到键盘上方。
 - **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；全部导出顺序与主页列表一致；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
 - **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「全部导出」（空列表 toast「还没有验证码」，否则验证身份后启动 `ExportQrActivity` MODE_ALL）、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
@@ -104,6 +104,7 @@
 - `AuthGate.GRACE_MS = 60_000L`（退后台超 60 秒需重新验证；App 内切换页面不重复验证）；`TotpApp` 统计前后台并统一调 `ScreenPolicy.apply(activity)`。
 - 平台 `BiometricManager` 没有 `getInstance`，用 `context.getSystemService(BiometricManager::class.java)`；manifest 需 `USE_BIOMETRIC`。
 - `EntryEditActivity` 的 insets 监听需判断**四个方向** padding 是否变化（只判断 bottom 会导致手势导航下 top padding 不生效、toolbar 压状态栏）；IME 出现时 bottom = `max(bars.bottom, ime.bottom)` 并 `requestRectangleOnScreen`。
+- `VaultStore` 的写操作（`add/update/delete/reorder`）立即更新内存 `cache` 并返回，AES 加密 + `fd.sync()` + rename 写盘由内部 `writeExecutor`（`Executors.newSingleThreadExecutor()`）串行异步执行，写盘失败在主线程 toast「保存失败」；调用方可在主线程直接调用，点保存后立即 toast 并返回，无停顿。首次 `entries()` 读盘解密仍是同步的（仅进程首次加载）。
 - 验证码 `TextView` 宽度在 `bindCode` 中按位数固定（6 位 130dp / 8 位 170dp），`layout_width` 默认 130dp；改字号/字体后需复测圆环是否仍对齐。
 - 排序：`bindEntryView` 内用 `view.tag == TAG_PLACEHOLDER` 仅在状态变化时 `setBackgroundResource`；`finishEntryDrag` 不调用 `notifyDataSetChanged`（直接重绑可见 child）；`saveEntryOrder` 在 `Thread` 中调 `VaultStore.reorder`。
 - `block_screenshots` 默认 true；「截图验证」前需在设置里关闭，测完恢复。
@@ -130,5 +131,6 @@
   15. 首次进入扫码页自动弹相机权限请求；拒绝后显示「相机权限已被拒绝」（可再询问时「授予相机权限」，永久拒绝时「前往设置」）；
   16. 相机画面内有 2 个以上 otpauth 二维码：画面冻结变暗、每个码中心出现圆形箭头；点箭头进对应确认页；点「取消」/空白处恢复预览且 2 秒内不再弹；只有 1 个码时仍自动跳转。
   17. FAB 菜单「剪贴板导入」：剪贴板为 otpauth 链接时跳「确认添加」页并预填；空剪贴板/非 otpauth 文本/解析失败分别有 toast 提示。
+  18. 编辑/添加点「保存」后立即 toast 并回到首页（无停顿）；连续快速点保存不会重复添加；保存后杀掉进程重启，修改仍在（异步写盘已落盘）。
 
 

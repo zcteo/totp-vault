@@ -1,10 +1,14 @@
 package io.github.zcteo.totpvault
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
@@ -21,6 +25,8 @@ object VaultStore {
     private const val TAG_BITS = 128
 
     private var cache: List<TotpEntry>? = null
+    private val writeExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Synchronized
     fun entries(context: Context): List<TotpEntry> {
@@ -80,7 +86,26 @@ object VaultStore {
             a.account.equals(b.account, ignoreCase = true) &&
             a.secret == b.secret
 
+    /** 立即更新内存缓存，加密与 fsync 写盘放到后台单线程队列，避免调用方卡顿。 */
     private fun save(context: Context, list: List<TotpEntry>) {
+        cache = list
+        val appContext = context.applicationContext
+        writeExecutor.execute {
+            try {
+                writeFile(appContext, list)
+            } catch (e: Exception) {
+                mainHandler.post {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.save_failed, e.message ?: e.javaClass.simpleName),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun writeFile(context: Context, list: List<TotpEntry>) {
         val target = File(context.filesDir, FILE_NAME)
         val tmp = File(context.filesDir, "$FILE_NAME.tmp")
         val encrypted = encrypt(serialize(list).toByteArray(Charsets.UTF_8))
@@ -92,7 +117,6 @@ object VaultStore {
             target.delete()
             if (!tmp.renameTo(target)) throw IllegalStateException("无法写入数据文件")
         }
-        cache = list
     }
 
     private fun readFile(context: Context): List<TotpEntry> {
