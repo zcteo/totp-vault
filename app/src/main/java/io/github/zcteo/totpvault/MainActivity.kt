@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         fabMenuItems = listOf(
             findViewById(R.id.fab_menu_scan),
             findViewById(R.id.fab_menu_image),
+            findViewById(R.id.fab_menu_clipboard),
             findViewById(R.id.fab_menu_manual)
         )
         for (item in fabMenuItems) {
@@ -106,6 +107,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.fab_menu_image).setOnClickListener {
             closeFabMenu()
             pickImageForScan()
+        }
+        findViewById<View>(R.id.fab_menu_clipboard).setOnClickListener {
+            closeFabMenu()
+            importClipboard()
         }
         findViewById<View>(R.id.fab_menu_manual).setOnClickListener {
             closeFabMenu()
@@ -343,6 +348,36 @@ class MainActivity : Activity() {
         }
     }
 
+
+    // ---- 剪贴板导入 ----
+
+    private fun importClipboard() {
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        val clip = clipboard?.primaryClip
+        val text = if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+        } else {
+            ""
+        }
+        if (text.isEmpty()) {
+            toast(getString(R.string.clipboard_empty))
+            return
+        }
+        if (!text.startsWith("otpauth://", ignoreCase = true)) {
+            toast(getString(R.string.clipboard_not_otp))
+            return
+        }
+        try {
+            OtpauthUri.parse(text)
+        } catch (e: Exception) {
+            toast(getString(R.string.clipboard_parse_failed, e.message.orEmpty()))
+            return
+        }
+        startActivity(
+            Intent(this, EntryEditActivity::class.java)
+                .putExtra(EntryEditActivity.EXTRA_PREFILL_URI, text)
+        )
+    }
 
     private fun refreshCountdowns() {
         if (contentView.visibility != View.VISIBLE || entries.isEmpty()) return

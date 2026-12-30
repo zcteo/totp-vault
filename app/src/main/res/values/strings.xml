@@ -12,7 +12,7 @@
     <string name="action_sort">排序</string>
     <string name="sort_saved">排序已保存</string>
     <string name="sort_banner_text">排序模式：拖动条目调整顺序</string>
-    <string name="action_export_qr">导出二维码</string>
+    <string name="action_export_qr">导出</string>
     <string name="action_copy_text">复制文本</string>
     <string name="action_open_settings">前往设置</string>
     <string name="action_grant_camera">授予相机权限</string>
@@ -22,8 +22,9 @@
     <string name="title_main">身份验证器</string>
     <string name="action_add_account">添加账户</string>
     <string name="add_scan_qr">扫描二维码</string>
-    <string name="add_manual_entry">输入设置密钥</string>
-    <string name="add_scan_image">从图片选择</string>
+    <string name="add_manual_entry">手动输入</string>
+    <string name="add_scan_image">选择图片</string>
+    <string name="add_clipboard_import">剪贴板导入</string>
     <string name="export_all">全部导出</string>
 
     <string name="empty_list_title">还没有账户</string>
@@ -44,6 +45,9 @@
     <string name="text_copied">已复制文本</string>
     <string name="deleted">已删除</string>
     <string name="image_decode_failed">图片中未找到二维码</string>
+    <string name="clipboard_empty">剪贴板为空</string>
+    <string name="clipboard_not_otp">剪贴板内容不是 TOTP 链接</string>
+    <string name="clipboard_parse_failed">无法解析链接：%1$s</string>
     <string name="save_failed">保存失败：%1$s</string>
     <string name="secret_invalid">密钥不是有效的 Base32</string>
     <string name="period_invalid">周期必须在 1–300 秒之间</string>
@@ -55,7 +59,7 @@
     <string name="title_add_manual">手动添加</string>
     <string name="title_confirm_add">确认添加</string>
     <string name="title_edit_entry">编辑验证码</string>
-    <string name="title_export_qr">导出二维码</string>
+    <string name="title_export_qr">导出</string>
     <string name="title_export_all">全部导出</string>
     <string name="export_progress">第 %1$d / %2$d 个</string>
     <string name="export_hint">点击二维码切换屏幕亮度</string>
