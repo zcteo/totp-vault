@@ -75,7 +75,6 @@
     <string name="digits_6">6 位</string>
     <string name="digits_8">8 位</string>
 
-    <string name="camera_permission_title">需要相机权限</string>
     <string name="camera_permission_body">用于扫描 TOTP 二维码，不会保存或上传相机画面。</string>
     <string name="camera_permission_denied_title">相机权限已被拒绝</string>
     <string name="camera_permission_settings_body">请到系统应用详情中允许相机权限，然后返回本页继续扫码。</string>

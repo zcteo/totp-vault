@@ -6,6 +6,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
+import android.graphics.Matrix
+import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -47,7 +49,10 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
     private var lastDecodeAt = 0L
     private var handled = false
     private var nonOtpWarned = false
+    private var permissionDenied = false
     private var permanentlyDenied = false
+    private var previewSize: Size? = null
+    private var previewRotated = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,10 +75,14 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             if (permanentlyDenied) {
                 openAppSettings()
             } else {
-                requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+                requestCameraPermission()
             }
         }
         preview.surfaceTextureListener = this
+        permissionDenied = savedInstanceState?.getBoolean(KEY_PERMISSION_DENIED, false) ?: false
+        permanentlyDenied = savedInstanceState?.getBoolean(KEY_PERMANENTLY_DENIED, false) ?: false
+        // 默认打开就申请相机权限，被拒绝后才显示拒绝页
+        if (savedInstanceState == null && !hasCameraPermission()) requestCameraPermission()
     }
 
     override fun onResume() {
@@ -89,6 +98,12 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         super.onPause()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_PERMISSION_DENIED, permissionDenied)
+        outState.putBoolean(KEY_PERMANENTLY_DENIED, permanentlyDenied)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -97,8 +112,10 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_CAMERA) return
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            permissionDenied = false
             permanentlyDenied = false
         } else {
+            permissionDenied = true
             permanentlyDenied = !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
         }
         updatePermissionUi()
@@ -110,20 +127,24 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
 
     private fun updatePermissionUi() {
         val granted = hasCameraPermission()
-        permissionView.visibility = if (granted) View.GONE else View.VISIBLE
+        val showDenied = !granted && permissionDenied
+        permissionView.visibility = if (showDenied) View.VISIBLE else View.GONE
         preview.visibility = if (granted) View.VISIBLE else View.GONE
         scanFrame.visibility = if (granted) View.VISIBLE else View.GONE
-        if (!granted) {
+        if (showDenied) {
+            permissionTitle.setText(R.string.camera_permission_denied_title)
             if (permanentlyDenied) {
-                permissionTitle.setText(R.string.camera_permission_denied_title)
                 permissionBody.setText(R.string.camera_permission_settings_body)
                 permissionButton.setText(R.string.action_open_settings)
             } else {
-                permissionTitle.setText(R.string.camera_permission_title)
                 permissionBody.setText(R.string.camera_permission_body)
                 permissionButton.setText(R.string.action_grant_camera)
             }
         }
+    }
+
+    private fun requestCameraPermission() {
+        requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
     }
 
     private fun openAppSettings() {
@@ -178,6 +199,9 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             toast(getString(R.string.camera_unavailable))
             return
         }
+        previewSize = size
+        previewRotated = isPreviewRotated(characteristics)
+        applyPreviewTransform()
         val texture = preview.surfaceTexture ?: return
         texture.setDefaultBufferSize(size.width, size.height)
         val previewSurface = Surface(texture)
@@ -342,6 +366,38 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         finish()
     }
 
+    private fun isPreviewRotated(characteristics: CameraCharacteristics): Boolean {
+        val sensor = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+        val displayDegrees = when (windowManager.defaultDisplay.rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        return ((sensor - displayDegrees + 360) % 360) % 180 != 0
+    }
+
+    /** 预览按屏幕比例等比缩放并居中裁剪（cover），避免与 TextureView 尺寸不一致时被拉伸变形。 */
+    private fun applyPreviewTransform() {
+        val size = previewSize ?: return
+        val vw = preview.width.toFloat()
+        val vh = preview.height.toFloat()
+        if (vw <= 0f || vh <= 0f) return
+        // 相机输出为横向；系统已按传感器方向旋转显示，显示宽高需要交换
+        val dispW = if (previewRotated) size.height.toFloat() else size.width.toFloat()
+        val dispH = if (previewRotated) size.width.toFloat() else size.height.toFloat()
+        val centerX = vw / 2f
+        val centerY = vh / 2f
+        val viewRect = RectF(0f, 0f, vw, vh)
+        val bufferRect = RectF(0f, 0f, dispW, dispH)
+        bufferRect.offset(centerX - bufferRect.centerX(), centerY - bufferRect.centerY())
+        val matrix = Matrix()
+        matrix.setRectToRect(viewRect, bufferRect, Matrix.ScaleToFit.FILL)
+        val scale = maxOf(vw / dispW, vh / dispH)
+        matrix.postScale(scale, scale, centerX, centerY)
+        preview.setTransform(matrix)
+    }
+
     private fun chooseCameraId(manager: CameraManager): String? {
         val ids = try {
             manager.cameraIdList
@@ -376,7 +432,9 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         if (hasCameraPermission()) startCamera()
     }
 
-    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+        applyPreviewTransform()
+    }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
         closeCamera()
@@ -388,6 +446,8 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
     companion object {
         private const val REQ_CAMERA = 101
         private const val DECODE_INTERVAL_MS = 150L
+        private const val KEY_PERMISSION_DENIED = "permission_denied"
+        private const val KEY_PERMANENTLY_DENIED = "permanently_denied"
     }
 }
 

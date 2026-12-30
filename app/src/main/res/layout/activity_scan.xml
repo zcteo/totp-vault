@@ -81,7 +81,7 @@
             style="@style/EntryTitle"
             android:layout_marginTop="20dp"
             android:gravity="center"
-            android:text="@string/camera_permission_title"
+            android:text="@string/camera_permission_denied_title"
             android:textSize="18sp" />
 
         <TextView

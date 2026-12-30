@@ -51,7 +51,7 @@
 - 解码：`QrCodec.decodeLuma(luma, w, h)`（相机 Y 平面）与 `QrCodec.decodeBitmap(bitmap)`（相册图片，`RGBLuminanceSource`）；`PlanarYUVLuminanceSource` + `HybridBinarizer` + `MultiFormatReader`（`TRY_HARDER`）。
 - `ScanActivity`：Camera2 `ImageReader`（`YUV_420_888`）取 Y 平面，每 150ms 解码一帧；识别到 `otpauth://` 后不直接保存，而是带 `EXTRA_PREFILL_URI` 跳到 `EntryEditActivity` 确认编辑页（标题「确认添加」，预填名称/账户/密钥/算法/位数/周期），用户点保存后才写入；非 otpauth 只提示一次“这不是 TOTP 二维码”。
 - 「从图片选择」（主页 FAB 菜单）：`ACTION_GET_CONTENT` 选图 → 按需 `inSampleSize` 缩小 → `QrCodec.decodeBitmap` → 仅接受 `otpauth://totp/...` → 去重后直接保存并 toast「已添加：<名称>」。
-- 相机输出尺寸选 `width*height <= 1280*960` 中最大者，否则取最小。
+- 相机输出尺寸选 `width*height <= 1280*960` 中最大者，否则取最小；预览用 `TextureView.setTransform`（`setRectToRect` + cover `postScale`）按显示比例等比缩放居中裁剪，避免与 TextureView 尺寸不一致时被拉伸变形（按 `SENSOR_ORIENTATION` 与屏幕旋转判断显示宽高是否交换）。
 
 ### 界面（Material 3 风格）
 
@@ -73,8 +73,8 @@
   - 键盘：root insets 监听设置 `padding`，底部取 `max(bars.bottom, ime.bottom)`（判断**四个方向** padding 是否变化再 `setPadding`，勿只判断 bottom，否则 gesture nav 下 top padding 不生效）；IME 弹出时 `view.post { currentFocus.requestRectangleOnScreen(...) }` 把聚焦输入框滚到键盘上方。
 - **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；全部导出顺序与主页列表一致；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
 - **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「全部导出」（空列表 toast「还没有验证码」，否则验证身份后启动 `ExportQrActivity` MODE_ALL）、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
-- **`AboutActivity`**：浅蓝圆底锁图标 + `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
-- **`ScanActivity`**：黑色预览 + 居中 240dp 方框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；无权限时浅色引导页（圆底锁图标 + 按钮）；识别后跳 `EntryEditActivity` 确认。
+- **`AboutActivity`**：应用图标（`ic_launcher`，96dp）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
+- **`ScanActivity`**：黑色预览 + 居中 240dp 方框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；进入页面无相机权限时自动 `requestPermissions` 弹系统权限请求，被拒绝后才显示浅色引导页（圆底锁图标 + 「相机权限已被拒绝」；可再询问时按钮「授予相机权限」，永久拒绝时按钮「前往设置」）；`permissionDenied` / `permanentlyDenied` 随 `onSaveInstanceState` 保存；识别后跳 `EntryEditActivity` 确认。
 - **桌面图标**：`drawable/ic_launcher.xml` 为 adaptive-icon，白色背景 + 锁形主体图标（顶部弧 + 心形收底锁形轮廓 + 四层渐变圆叠层，`group scale 0.61875 / translate 24.3`），颜色：顶弧 `#215694`、锁身 `#0078D4 → #1A508B`、深色层 `#000D3F` 系列、内部两个亮色圆渐变 `#7AE2CB → #27A08D`。没有 monochrome 层（`ic_launcher_foreground.xml` 已删除），开启主题图标时保持原彩色图标。
 
 ### 代码结构
@@ -124,6 +124,7 @@
   11. 旋转屏幕（导出页 index 保持、编辑页内容）；
   12. 导出页「复制文本」：剪贴板为当前条目的 otpauth URI（与二维码内容一致），toast「已复制文本」；全部导出翻页后复制内容随当前条目变化；
   13. 导出页点击二维码：屏幕亮度切到最高，再点一次恢复系统亮度；旋转屏幕后亮度状态保持；
-  14. 首页无条目时显示空态（二维码图标 +「还没有账户」+ 说明）；条目卡片三行显示（名称 18sp / 账户 / 验证码 + 圆环）。
+  14. 首页无条目时显示空态（二维码图标 +「还没有账户」+ 说明）；条目卡片三行显示（名称 18sp / 账户 / 验证码 + 圆环）；
+  15. 首次进入扫码页自动弹相机权限请求；拒绝后显示「相机权限已被拒绝」（可再询问时「授予相机权限」，永久拒绝时「前往设置」）。
 
 
