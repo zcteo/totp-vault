@@ -15,7 +15,7 @@ import android.widget.Toast
 /**
  * 导出标准 TOTP 二维码：
  * - MODE_SINGLE：单个条目（进入前已验证）；
- * - MODE_ALL：全部导出，从第一个条目开始，用户扫码后点击“下一个”直到“完成”；进入页面时自动把全部条目的 otpauth 文本（每行一个）复制到剪贴板。
+ * - MODE_ALL：全部条目二维码导出，从第一个条目开始，用户扫码后点击“下一个”直到“完成”。
  * 二维码下方有「复制文本」按钮，复制当前条目的 otpauth URI 文本。
  */
 class ExportQrActivity : Activity() {
@@ -77,8 +77,6 @@ class ExportQrActivity : Activity() {
         index = index.coerceIn(0, items.size - 1)
         showCurrent()
         applyBrightness()
-        // 进入全部导出页即把全部条目的 otpauth 文本（每行一个）复制到剪贴板；旋转屏幕恢复时不重复复制
-        if (modeAll && savedInstanceState == null) copyAllText()
     }
 
     override fun onResume() {
@@ -131,13 +129,6 @@ class ExportQrActivity : Activity() {
         toast(getString(R.string.text_copied))
     }
 
-    /** 复制全部条目的 otpauth 文本，每行一个（进入全部导出页时自动调用）。 */
-    private fun copyAllText() {
-        if (items.isEmpty()) return
-        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("otpauth", OtpauthUri.buildLines(items)))
-        toast(getString(R.string.all_text_copied, items.size))
-    }
 
     /** 点击二维码切换最高亮度，再次点击还原为系统亮度。 */
     private fun toggleBrightness() {
@@ -170,7 +161,3 @@ class ExportQrActivity : Activity() {
         private const val KEY_BRIGHT = "bright"
     }
 }
-
-
-
-

@@ -1,7 +1,6 @@
 package io.github.zcteo.totpvault
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Bundle
@@ -12,11 +11,9 @@ import android.text.style.LineHeightSpan
 import android.view.View
 import android.view.WindowInsets
 import android.widget.EditText
-import android.widget.Toast
-import java.util.UUID
 
 /**
- * 文本导入：在输入框中粘贴 otpauth 文本（每行一个，与「全部导出」自动复制的文本格式一致）。
+ * 文本导入：在输入框中粘贴 otpauth 文本（每行一个，与「导出到剪贴板」的文本格式一致）。
  * 单条跳「确认添加」页；多条弹确认框后批量导入，重复项跳过；
  * 有成功有失败时在确认弹窗中提示失败行数并可查看失败文本。
  */
@@ -62,7 +59,9 @@ class TextImportActivity : Activity() {
             }
         })
         findViewById<View>(R.id.back_button).setOnClickListener { finish() }
-        findViewById<View>(R.id.import_button).setOnClickListener { startImport() }
+        findViewById<View>(R.id.import_button).setOnClickListener {
+            ImportFlow.importText(this, inputEdit.text.toString())
+        }
     }
 
     /** 给整段文本挂上段间距 span；是否加间距由 span 按“硬换行处”判断。 */
@@ -77,102 +76,6 @@ class TextImportActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    private fun startImport() {
-        val text = inputEdit.text.toString().trim()
-        if (text.isEmpty()) {
-            toast(getString(R.string.text_import_empty))
-            return
-        }
-        val result = OtpauthUri.parseLines(text)
-        val parsed = result.entries
-        val failed = result.failedLines
-        if (parsed.isEmpty()) {
-            // 全部解析失败：通过弹窗展示强类型错误
-            showFailedLines(failed)
-            return
-        }
-        val items = parsed.map { it.toEntry() }
-        if (failed.isNotEmpty()) {
-            // 有成功有失败：弹窗提示失败行数，并可查看失败文本
-            ConfirmDialog.show(
-                activity = this,
-                message = getString(R.string.text_import_partial_confirm, items.size, failed.size),
-                confirmText = getString(R.string.action_import),
-                cancelText = getString(R.string.action_cancel),
-                neutralText = getString(R.string.text_import_view_failed),
-                onNeutral = { showFailedLines(failed) },
-                onConfirm = { importAfterConfirm(items) }
-            )
-            return
-        }
-        if (items.size == 1) {
-            openConfirmAdd(items[0])
-            return
-        }
-        ConfirmDialog.show(
-            activity = this,
-            message = getString(R.string.text_import_batch_confirm, items.size),
-            confirmText = getString(R.string.action_import),
-            cancelText = getString(R.string.action_cancel),
-            onConfirm = { importBatch(items) }
-        )
-    }
-
-    /** 已在弹窗中确认导入：单条跳「确认添加」页，多条直接批量导入。 */
-    private fun importAfterConfirm(items: List<TotpEntry>) {
-        if (items.size == 1) openConfirmAdd(items[0]) else importBatch(items)
-    }
-
-    private fun openConfirmAdd(entry: TotpEntry) {
-        startActivity(
-            Intent(this, EntryEditActivity::class.java)
-                .putExtra(EntryEditActivity.EXTRA_PREFILL_URI, OtpauthUri.build(entry))
-        )
-        finish()
-    }
-
-    private fun importBatch(items: List<TotpEntry>) {
-        val added = try {
-            VaultStore.addAll(this, items)
-        } catch (e: Exception) {
-            toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
-            return
-        }
-        val skipped = items.size - added
-        when {
-            added == 0 -> toast(getString(R.string.duplicate_entry))
-            skipped > 0 -> toast(getString(R.string.batch_imported_skipped, added, skipped))
-            else -> toast(getString(R.string.batch_imported, added))
-        }
-        if (added > 0) finish()
-    }
-
-    private fun showFailedLines(failed: List<OtpauthUri.FailedLine>) {
-        if (failed.isEmpty()) return
-        TextDialog.show(
-            activity = this,
-            text = formatFailedLines(failed)
-        )
-    }
-
-    /** 每条失败行展示为「第 N 行：错误类型」+ 原始行文本。 */
-    private fun formatFailedLines(failed: List<OtpauthUri.FailedLine>): String =
-        failed.joinToString("\n\n") { "第 ${it.lineNumber} 行：${it.error.detail}\n${it.text}" }
-
-    private fun OtpauthUri.Data.toEntry(): TotpEntry = TotpEntry(
-        id = UUID.randomUUID().toString(),
-        issuer = issuer,
-        account = account,
-        secret = secret,
-        algorithm = algorithm,
-        digits = digits,
-        period = period
-    )
-
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
 
     /**
      * 只在硬换行（\n）结束的行下方增加间距：

@@ -49,35 +49,12 @@ class SettingsActivity : Activity() {
             ScreenPolicy.apply(this)
         }
 
-        findViewById<View>(R.id.export_all_row).setOnClickListener { exportAll() }
+        findViewById<View>(R.id.import_export_row).setOnClickListener {
+            startActivity(Intent(this, ImportExportActivity::class.java))
+        }
         findViewById<View>(R.id.about_row).setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
-    }
-
-    private fun exportAll() {
-        val entries = try {
-            VaultStore.entries(this)
-        } catch (e: Exception) {
-            toast(getString(R.string.vault_load_failed, e.message ?: e.javaClass.simpleName))
-            return
-        }
-        if (entries.isEmpty()) {
-            toast(getString(R.string.no_entries))
-            return
-        }
-        AuthGate.authenticate(
-            activity = this,
-            title = getString(R.string.auth_title),
-            subtitle = getString(R.string.auth_subtitle_export),
-            onSuccess = {
-                startActivity(
-                    Intent(this, ExportQrActivity::class.java)
-                        .putExtra(ExportQrActivity.EXTRA_MODE, ExportQrActivity.MODE_ALL)
-                )
-            },
-            onCancel = { message -> toast(message) }
-        )
     }
 
     @Deprecated("Deprecated in Java")

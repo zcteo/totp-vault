@@ -6,7 +6,11 @@
     <string name="action_done">完成</string>
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
+    <string name="action_confirm">确定</string>
     <string name="action_import">导入</string>
+    <string name="dialog_success">成功</string>
+    <string name="dialog_failure">失败</string>
+    <string name="action_decrypt">解密</string>
     <string name="action_delete">删除</string>
     <string name="action_save">保存</string>
     <string name="action_settings">设置</string>
@@ -15,6 +19,8 @@
     <string name="action_open_settings">前往设置</string>
     <string name="action_grant_camera">授予相机权限</string>
     <string name="action_retry_auth">验证身份</string>
+    <string name="action_export_file">导出文件</string>
+    <string name="action_export_plain_file">导出明文文件</string>
     <string name="unnamed_entry">未命名</string>
 
     <string name="title_main">身份验证器</string>
@@ -23,7 +29,6 @@
     <string name="add_manual_entry">手动输入</string>
     <string name="add_scan_image">选择图片</string>
     <string name="add_text_import">文本导入</string>
-    <string name="export_all">全部导出</string>
 
     <string name="empty_list_title">还没有账户</string>
     <string name="empty_list_body">点击右下角「+」添加账户</string>
@@ -32,7 +37,7 @@
     <string name="lock_hint">需要验证锁屏密码或生物识别</string>
     <string name="auth_title">验证身份</string>
     <string name="auth_subtitle_open">解锁验证码列表</string>
-    <string name="auth_subtitle_export">导出二维码前需要验证</string>
+    <string name="auth_subtitle_export">导出前需要验证身份</string>
 
     <string name="vault_load_failed">无法读取数据：%1$s</string>
     <string name="no_entries">还没有验证码</string>
@@ -44,6 +49,8 @@
     <string name="all_text_copied">已复制 %1$d 条文本</string>
     <string name="deleted">已删除</string>
     <string name="image_decode_failed">图片中未找到二维码</string>
+    <string name="clipboard_unavailable">无法访问系统剪贴板</string>
+    <string name="clipboard_copy_failed">复制到剪贴板失败</string>
     <string name="text_import_empty">请粘贴或输入文本</string>
     <string name="text_import_hint">粘贴 otpauth 链接，每行一个</string>
 
@@ -63,7 +70,7 @@
     <string name="title_confirm_add">确认添加</string>
     <string name="title_edit_entry">编辑验证码</string>
     <string name="title_export_qr">导出</string>
-    <string name="title_export_all">全部导出</string>
+    <string name="title_export_all">二维码导出</string>
     <string name="export_progress">第 %1$d / %2$d 个</string>
     <string name="export_hint">点击二维码切换屏幕亮度</string>
     <string name="export_all_hint">依次扫描二维码，完成后点击「下一个」</string>
@@ -95,7 +102,19 @@
     <string name="settings_title">设置</string>
     <string name="settings_block_screenshots_title">禁止截屏</string>
     <string name="settings_block_screenshots_summary">开启后应用内页面禁止截屏和最近任务预览</string>
-    <string name="settings_export_all_summary">验证身份后逐条展示导出二维码，并自动复制全部文本（每行一个）</string>
+    <string name="settings_import_export_title">导入导出</string>
+    <string name="settings_import_export_summary">二维码、剪贴板、文件导出与文件导入</string>
+    <string name="import_export_title">导入导出</string>
+    <string name="import_export_section_export">导出</string>
+    <string name="import_export_section_import">导入</string>
+    <string name="export_qr_row_title">二维码导出</string>
+    <string name="export_qr_row_summary">逐条展示导出二维码</string>
+    <string name="export_clipboard_row_title">导出到剪贴板</string>
+    <string name="export_clipboard_row_summary">复制全部账号文本到剪切板，点击首页右下角「+」号通过文本导入</string>
+    <string name="export_file_row_title">导出到文件</string>
+    <string name="export_file_row_summary">导出全部账号到文件，可选择密码加密或明文</string>
+    <string name="import_file_row_title">从文件导入</string>
+    <string name="import_file_row_summary">选择本应用导出的文件</string>
     <string name="settings_about_title">关于</string>
     <string name="settings_about_summary">导出验证说明、数据安全说明</string>
     <string name="about_title">关于</string>
@@ -103,23 +122,44 @@
     <string name="settings_auth_on_open_title">打开应用时验证身份</string>
     <string name="settings_auth_on_open_summary">开启后，冷启动或离开应用超过 60 秒再回来时需要验证锁屏密码或生物识别</string>
     <string name="settings_export_note_title">导出始终需要验证身份</string>
-    <string name="settings_export_note_body">单个条目导出二维码，以及「全部导出」在开始前都需要验证锁屏密码或生物识别。</string>
+    <string name="settings_export_note_body">单个条目导出二维码，以及设置「导入导出」中的二维码、剪贴板和文件导出，在开始前都需要验证锁屏密码或生物识别。</string>
     <string name="settings_security_note_title">数据安全</string>
-    <string name="settings_security_note_body">条目数据使用 AES-256-GCM 加密后保存在应用私有目录；主加密 key 生成并保存在 AndroidKeyStore（设备支持时优先使用 StrongBox 安全芯片），不可导出。卸载应用或清除数据会永久删除已保存的验证码。</string>
+    <string name="settings_security_note_body">条目数据使用 AES-256-GCM 加密后保存在应用私有目录；主加密 key 生成并保存在 AndroidKeyStore（设备支持时优先使用 StrongBox 安全芯片），不可导出。导出到文件时可使用密码加密，密码忘记后无法恢复，本应用不提供找回或重置手段。卸载应用或清除数据会永久删除已保存的验证码。</string>
     <string name="need_device_lock">请先在系统设置中设置锁屏密码</string>
+
+    <string name="export_file_title">导出到文件</string>
+    <string name="export_file_count">将导出 %1$d 个账号</string>
+    <string name="export_file_password_section">导出密码</string>
+    <string name="export_file_password_hint">至少 8 位，支持大小写字母、数字和英文符号</string>
+    <string name="export_file_password_input_hint">输入密码</string>
+    <string name="export_file_confirm_hint">再次输入密码</string>
+    <string name="export_file_password_note">请务必记住密码。密码忘记后无法恢复，本应用无法提供找回、重置或其他任何解密手段。</string>
+    <string name="export_file_plaintext_checkbox">明文导出（不安全）</string>
+    <string name="plaintext_warning_title">安全提醒</string>
+    <string name="export_file_plaintext_warning">文件不加密，任何拿到文件的人都可以直接读取全部验证码密钥，请勿保存到公共位置或随意发送分享。</string>
+    <string name="action_confirm_plaintext">确认明文导出</string>
+    <string name="plaintext_confirm_wait">%1$d 秒后可确认</string>
+    <string name="exporting_file">正在导出…</string>
+    <string name="export_file_encrypted_success">已加密导出文件</string>
+    <string name="export_file_plain_success">已明文导出文件</string>
+    <string name="export_failed">导出失败</string>
+    <string name="export_file_reenter_password">请重新输入密码后再导出</string>
+
+    <string name="password_empty">请输入密码</string>
+    <string name="password_too_short">密码至少需要 8 位</string>
+    <string name="password_mismatch">两次输入的密码不一致</string>
+    <string name="password_invalid_chars">密码只能包含大小写英文字母、数字和标准英文符号，不能包含空格、中文、不可见字符或其他特殊字符。</string>
+    <string name="password_show">显示密码</string>
+    <string name="password_hide">隐藏密码</string>
+
+    <string name="file_import_not_supported">不支持的文件格式</string>
+    <string name="file_import_unsupported_version">不支持的文件版本</string>
+    <string name="file_import_invalid">文件内容无效</string>
+    <string name="file_import_too_large">文件过大</string>
+    <string name="file_import_read_failed">无法读取文件</string>
+    <string name="file_import_empty">文件中没有可导入的账号</string>
+    <string name="file_import_decrypt_failed">密码错误或文件已损坏</string>
+    <string name="file_import_password_title">输入文件密码</string>
+    <string name="file_import_password_message">该文件已加密，请输入导出时设置的密码</string>
+    <string name="file_decrypting">正在解密文件…</string>
 </resources>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

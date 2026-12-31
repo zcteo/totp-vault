@@ -5,12 +5,12 @@
 ## 功能概览
 
 - 应用 `totp-vault`（应用名「身份验证器」）当前实现：
-  - 添加：扫码（Camera2 + ZXing core，识别后跳「确认添加」页保存）、从图片选择（`ACTION_GET_CONTENT` + `QrCodec.decodeBitmap`，直接保存并 toast「已添加：…」）、文本导入（FAB 菜单「文本导入」打开二级页 `TextImportActivity`，输入框粘贴文本：单条 `otpauth://` 链接跳「确认添加」页；多行文本（每行一个，与全部导出文本格式一致）弹「总共检测到 N 个账号，是否导入」确认框后批量导入，重复项跳过；有无法解析的行时提供「查看解析失败的文本」按钮）、手动输入（名称/账户/密钥 + 「高级设置」折叠：算法/位数/周期）；
+  - 添加：扫码（Camera2 + ZXing core，识别后跳「确认添加」页保存）、从图片选择（`ACTION_GET_CONTENT` + `QrCodec.decodeBitmap`，直接保存并 toast「已添加：…」）、文本导入（FAB 菜单「文本导入」打开二级页 `TextImportActivity`，输入框粘贴文本：单条 `otpauth://` 链接跳「确认添加」页；多行文本（每行一个，与导出到剪贴板文本格式一致）弹「总共检测到 N 个账号，是否导入」确认框后批量导入，重复项跳过；有无法解析的行时提供「查看解析失败的文本」按钮）、手动输入（名称/账户/密钥 + 「高级设置」折叠：算法/位数/周期）；
   - 主页：白卡（无阴影）三行布局——第一行名称、第二行账户、第三行验证码 + `CountdownRingView`（细环、中心数字、顺时针收）+ 右侧 chevron；点击验证码复制（toast「已复制验证码」）；点击卡片进编辑；
   - 编辑：已有条目只显示名称/账户（`advanced_fields` 隐藏），可导出二维码（需验证）、删除；保存 toast「已保存」、删除 toast「已删除」；无输入框 hint、无底部说明文案；
   - 排序：长按条目直接拖动 → `startDragAndDrop`，越过目标 30%（`DRAG_SWAP_RATIO=0.3`）换位，`while` 连跨，160ms 换位动画；长按拖起后原位立即显示虚线占位卡（`bg_card_placeholder`），拖影用拖动开始前的正常卡片位图（自定义 `DragShadowBuilder`，拖影不会变成占位样式），松手 `ACTION_DROP` 立即恢复 + 后台线程保存顺序（`VaultStore.reorder`）；
-  - 导出：设置 →「全部导出」→ 验证后逐条（「下一个」/「完成」）；二维码下方「复制文本」按钮复制当前条目的 otpauth 文本，进入全部导出页时自动复制全部条目的 otpauth 文本（每行一个）到剪贴板；点击二维码切换最高亮度、再点还原；截屏由全局「禁止截屏」开关控制；
-  - 设置：开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）+ 行「全部导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
+  - 导出：设置 →「导入导出」二级页 → 三个导出入口：「二维码导出」验证后逐条（「下一个」/「完成」），每页「复制文本」复制当前条目明文 otpauth，点击二维码切换最高亮度、再点还原；「导出到剪贴板」验证后复制全部条目明文（每行一个）；「导出到文件」验证后在单页输入两次密码（或勾选「明文导出（不推荐）」禁用密码框），通过 SAF 选择位置写入文件，文件可选密码加密；截屏由全局「禁止截屏」开关控制；
+  - 设置：开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）+ 行「导入导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
   - 打开主页验证：冷启动或退到后台 > 60 秒回前台时验证（`TotpApp` 前景/背景计数 + `AuthGate.requiresAuth`）；
   - AndroidKeyStore 主 key（StrongBox 优先）+ AES-256-GCM 存储（`vault.bin`，JSON 结构 id/issuer/account/secret/algorithm/digits/period）；
   - 桌面图标：白底 + 锁形主体图标（顶弧 + 心形锁形 + 渐变圆叠层）；无 monochrome 层（`ic_launcher_foreground.xml` 已删）；
@@ -37,15 +37,30 @@
 - 解密失败抛出 `IllegalStateException`，UI 应提示但不要清空/覆盖原文件。
 - `Prefs`（SharedPreferences `totp_vault_prefs`）：`require_auth_on_open`（默认 false）、`block_screenshots`（默认 true）。
 
+### 文件导入导出与加密
+
+- 入口：设置 →「导入导出」→ `ImportExportActivity`：导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」；三个导出入口都先经过 `AuthGate` 验证。
+- `ExportQrActivity`：单项/全部二维码页；`MODE_ALL` 逐条翻页，不再自动复制全部文本；每页「复制文本」复制当前明文 `otpauth://`；点击二维码切换亮度。
+- 导出到剪贴板：验证后使用 `OtpauthUri.buildLines(entries)` 复制全部条目明文（每行一个），用 `TextDialog` 弹窗提示「已复制 N 条文本」（标题「成功」、按钮「确定」，不 toast）；列表为空、读取失败、身份验证失败、剪贴板不可用或复制异常均弹标题「失败」的 `TextDialog`，正文写原因。
+- `ExportFileActivity`：单页完成导出到文件；默认密码加密，两个密码框（密码/再次输入密码）；下方复选框「明文导出（不推荐）」用 `failure` 红色加粗；勾选后弹 `PlaintextExportDialog` 安全提醒弹窗（标题加粗「安全提醒」、正文和确认按钮使用红色），确认按钮经过 5 秒倒计时后才可点击，取消会恢复未勾选；确认后清空并禁用两个密码框（`bg_input_disabled` 深色背景 + 眼睛图标变暗），主按钮变为红色「导出明文文件」；密码框右侧眼睛图标可切换显示/隐藏密码；页面固定提示「密码忘记后无法恢复」；`ACTION_CREATE_DOCUMENT` 选择保存位置；加密/写入期间显示不可取消的 `BlockingProgressDialog` 阻塞蒙版，导出成功或失败后用 `TextDialog`（标题「成功/失败」、按钮「确定」）提示，不 toast；默认文件名 `totpvault-YYYYMMDD-HHmmss.totpvault`，MIME `application/json`；加密/写入在后台线程执行，密码不保存到 `Intent` / `Bundle` / `onSaveInstanceState`，页面销毁时清空。
+- `PasswordRules`：密码仅允许 ASCII 可见字符 `0x21..0x7E`（大小写字母、数字、标准英文可见符号），禁止空格、Tab、换行、控制字符、DEL、中文、emoji、全角符号和不可见字符；至少 8 位；两次输入必须一致；不做 trim/Unicode 归一化。
+- 文件格式 `ExportFileCodec`：
+  - 明文：`{"format":"totp-vault-export","version":1,"encrypted":false,"uris":[...]}`；
+  - 加密：`{"format":"totp-vault-export","version":1,"encrypted":true,"salt":"...","iv":"...","ciphertext":"..."}`；
+  - **不写入 `cipher`、`kdf`、`iterations`**，由 `version=1` 固定映射内置常量；版本号仍保留，升级算法时用新版本号；v1 严格校验字段集合，未知版本和多余字段拒绝。
+- 加密参数（内置）：`PBKDF2WithHmacSHA256` 600000 次、16 字节随机盐、32 字节密钥；`AES-256-GCM`、12 字节随机 IV、128 位标签；明文为 `OtpauthUri.buildLines(entries)` 的 UTF-8；Base64URL 无填充且严格校验；AAD = `totp-vault-export-v1|AES-256-GCM|PBKDF2-HMAC-SHA256|600000|<salt>|<iv>`；每次导出新随机盐/IV，不做压缩；解密失败统一提示「密码错误或文件已损坏」。
+- 从文件导入：`ACTION_OPEN_DOCUMENT`（`*/*`，读取上限 `MAX_FILE_BYTES=10 MiB`）→ 后台读取并解析外层 JSON；明文文件直接取 `uris`；加密文件弹出 `PasswordDialog` 输入密码，解密期间显示不可取消的 `BlockingProgressDialog` 蒙版；解密失败时保持密码弹窗不关闭，在输入框上方以红字显示「密码错误或文件已损坏」并清空输入；解密成功后直接进入导入确认流程（不额外弹解密成功提示）；解密/明文文本复用 `ImportFlow`（与 `TextImportActivity` 共用解析失败行、单条确认添加、多条确认后 `VaultStore.addAll`、按 `secret` 跳过重复，只追加不覆盖）。
+- `PasswordDialog`：用于加密文件导入密码输入；应用白卡弹窗，密码框关闭 autofill/状态保存，按全局 `blockScreenshots` 给弹窗窗口加 `FLAG_SECURE`；错误时保留弹窗重新输入。
+
 ### 身份验证与截屏
 
 - `AuthGate`：优先平台 `BiometricPrompt`（`BIOMETRIC_WEAK | DEVICE_CREDENTIAL`，`setConfirmationRequired(false)`）；`activity.getSystemService(BiometricManager::class.java)?.canAuthenticate(...) == BIOMETRIC_SUCCESS` 才走 Prompt，否则回退 `KeyguardManager.createConfirmDeviceCredentialIntent` + `startActivityForResult`，各 Activity 的 `onActivityResult` 必须调用 `AuthGate.onActivityResult(requestCode, resultCode)`。
 - 设备未设置安全锁屏（`KeyguardManager.isDeviceSecure == false`）→ 回调取消并提示设置锁屏，不绕过。
 - `AuthGate` 记录 `verifiedAt` 与 App 前后台时间（`TotpApp` 通过 `ActivityLifecycleCallbacks` 统计 resumed Activity 数：从 0 变 1 调 `onAppForeground()`，从 1 变 0 调 `onAppBackground()`）；`GRACE_MS = 60_000L`；`requiresAuth()` = 未验证过，或退后台超过 60 秒且期间未重新验证。
-- 验证时机：单项导出每次必须验证；全部导出开始时验证一次（导出页 `onResume` 后若 `AuthGate.isVerified()` 已失效则 `finish()`）；主页在 `Prefs.requireAuthOnOpen == true` 且 `AuthGate.requiresAuth()` 为 true 时显示锁定页并验证（冷启动必然验证；退到后台超过 60 秒再回来也会重新验证，一直在 App 内不重复验证）。
+- 验证时机：单项导出每次必须验证；设置中的二维码导出、导出到剪贴板、导出到文件开始时各验证一次（`ExportQrActivity` / `ExportFileActivity` 的 `onResume` 后若 `AuthGate.isVerified()` 已失效则 `finish()`；`ExportFileActivity` 从 SAF 返回的成功结果允许完成本次已在进行的导出，取消则重新检查）；主页在 `Prefs.requireAuthOnOpen == true` 且 `AuthGate.requiresAuth()` 为 true 时显示锁定页并验证（冷启动必然验证；退到后台超过 60 秒再回来也会重新验证，一直在 App 内不重复验证）。
 - 「打开应用时验证身份」开关默认关闭；无安全锁屏时不允许开启。
 - **禁止截屏**：由 `Prefs.blockScreenshots`（默认 true）控制全 App；`ScreenPolicy.apply(activity)` 在 `TotpApp` 的 `onActivityCreated` / `onActivityResumed` 中统一加/去 `FLAG_SECURE`；`SettingsActivity` 切换开关时立即对自身 `ScreenPolicy.apply(this)`。导出页不再单独固定 `FLAG_SECURE`。
-- 导出/扫码流程不写任何日志或文件。
+- 扫码流程不写日志；导出只写入用户通过系统文件选择器明确选择的文件，不记录密钥、otpauth 或导出内容。
 
 ### 二维码
 
@@ -74,8 +89,10 @@
   - 保存成功（add/update）→ 立即 toast「已保存」并 `finish()`（不等待写盘）；删除成功 → 立即 toast「已删除」并 `finish()`；重复/校验失败有 toast；`saving` 标志防重复点击。`VaultStore` 写操作立即更新内存缓存，加密 + fsync 由内部单线程队列异步执行，写盘失败在主线程 toast「保存失败」。
   - 键盘：root insets 监听设置 `padding`，底部取 `max(bars.bottom, ime.bottom)`（判断**四个方向** padding 是否变化再 `setPadding`，勿只判断 bottom，否则 gesture nav 下 top padding 不生效）；IME 弹出时 `view.post { currentFocus.requestRectangleOnScreen(...) }` 把聚焦输入框滚到键盘上方。
 - **`TextImportActivity`**：FAB 菜单「文本导入」打开的二级页；toolbar 返回 + 标题「文本导入」；白色卡片内多行输入框 `text_input`（hint「粘贴 otpauth 链接，每行一个」）+ `ButtonFilled`「导入」（`import_button`）；不自动读取剪贴板，由用户自行粘贴/输入；点「导入」用 `OtpauthUri.parseLines` 解析：空文本 toast「请粘贴或输入文本」；全部解析失败时弹 `TextDialog` 展示强类型错误（每条「第 N 行：错误」+ 原始行文本），不再 toast；无失败行时，1 条跳 `EntryEditActivity` 确认页，多条弹 `ConfirmDialog`（「总共检测到 N 个账号，是否导入」/「取消」「导入」）；有成功有失败时弹 `ConfirmDialog`（「总共检测到 N 个账号，M 行解析失败，是否导入」，附中性按钮「查看解析失败的文本」→ `TextDialog` 同样展示失败行），确认「导入」后单条跳确认页、多条 `VaultStore.addAll` 批量导入并 toast 结果；导入有新增后 `finish()` 回主页；insets 监听含 IME（同 `EntryEditActivity`）。
-- **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；全部导出顺序与主页列表一致；进入全部导出页时（`modeAll` 且 `savedInstanceState == null`）自动用 `OtpauthUri.buildLines` 把全部条目的 otpauth URI 每行一个复制到剪贴板并 toast「已复制 N 条文本」（旋转屏幕恢复不重复复制，页面不显示该按钮）；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
-- **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「全部导出」（空列表 toast「还没有验证码」，否则验证身份后启动 `ExportQrActivity` MODE_ALL）、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
+- **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；`MODE_ALL` 顺序与主页列表一致；不再自动复制全部文本（已拆到「导出到剪贴板」）；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
+- **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「导入导出」→ `ImportExportActivity`、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
+- **`ImportExportActivity`**：设置里的「导入导出」二级页；导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」。二维码导出启动 `ExportQrActivity`（`MODE_ALL`），导出到剪贴板复制全部明文，导出到文件启动 `ExportFileActivity`，三者均先 `AuthGate` 验证；从文件导入使用 `ACTION_OPEN_DOCUMENT`，读取上限 10 MiB，解析 `ExportFileCodec`，加密文件弹 `PasswordDialog`，解密后交给 `ImportFlow`；`onActivityResult` 同时处理 `REQ_OPEN_FILE` 和 `AuthGate.onActivityResult`。
+- **`ExportFileActivity`**：单页导出到文件；默认密码加密，支持「明文导出（不推荐）」复选框；密码校验用 `PasswordRules`；`ACTION_CREATE_DOCUMENT` 选择位置后后台写文件；后台加密/写入期间禁用按钮，成功后清空密码并 `finish()`；密码字段 `saveEnabled=false`，不进入实例状态；从 SAF 返回后处理 `skipAuthCheckOnce`，取消时重新受 `AuthGate.isVerified()` 约束。
 - **`AboutActivity`**：应用图标（`ic_launcher`）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
 - **确认弹窗 `ConfirmDialog`**（`dialog_confirm.xml` + `Theme.TotpVault.Dialog`）：应用风格白卡弹窗（文案 + 可选中性文字按钮 `dialog_neutral` +「取消」+ 确认按钮；`destructive=true` 时用 `bg_button_danger` 红色），点外部/返回可取消；用于文本导入的批量确认/部分解析失败确认（「总共检测到 N 个账号，是否导入」/「总共检测到 N 个账号，M 行解析失败，是否导入」+「查看解析失败的文本」，确认按钮「导入」）和删除确认（「删除后无法恢复，确定要删除吗？」，确认按钮红色「删除」）。
 - **文本弹窗 `TextDialog`**（`dialog_text.xml` + `Theme.TotpVault.Dialog`）：应用风格白卡弹窗，可选中/可滚动文本 +「关闭」；用于查看解析失败的文本。
@@ -89,10 +106,18 @@
 | `MainActivity.kt` | 主页列表、倒计时刷新、验证码复制、FAB 菜单、从图片选择、长按拖动排序（动画/占位/保存顺序）、主页验证锁屏 |
 | `ScanActivity.kt` | Camera2 预览 + ZXing 解码 otpauth 二维码（多码时冻结画面、覆盖选择遮罩）→ 跳确认添加页 |
 | `EntryEditActivity.kt` | 条目编辑（仅名称/账户）、删除、手动添加/扫码确认添加（高级设置折叠）、IME insets |
-| `TextImportActivity.kt` | 文本导入二级页（多行输入框 → 单条跳确认添加 / 多条确认后批量导入；解析失败的行可查看） |
-| `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制当前 otpauth 文本、进入全部导出页自动复制全部文本） |
-| `SettingsActivity.kt` | 两个开关（打开验证/禁止截屏）、全部导出入口、关于入口 |
+| `TextImportActivity.kt` | 文本导入二级页（多行输入框 → 复用 `ImportFlow`） |
+| `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制当前 otpauth 文本；不再自动复制全部文本） |
+| `SettingsActivity.kt` | 两个开关（打开验证/禁止截屏）、导入导出入口、关于入口 |
 | `AboutActivity.kt` | 应用名/版本、导出验证说明、数据安全说明 |
+| `ImportExportActivity.kt` | 导入导出二级页（二维码/剪贴板/文件导出、从文件导入） |
+| `ExportFileActivity.kt` | 导出到文件单页（双密码框、明文导出复选框、SAF 写入） |
+| `ExportFileCodec.kt` | 文件 JSON 编解码、PBKDF2、AES-256-GCM、版本与字段校验 |
+| `PasswordRules.kt` | 导出/导入文件密码字符与长度规则 |
+| `PasswordVisibility.kt` | 密码框显示/隐藏切换（眼睛图标） |
+| `PlaintextExportDialog.kt` | 明文导出安全提醒弹窗（5 秒倒计时确认） |
+| `ImportFlow.kt` | 文本导入与文件导入共用流程（解析失败、确认、批量导入、去重） |
+| `PasswordDialog.kt` | 加密文件导入密码弹窗 |
 | `ConfirmDialog.kt` | 应用风格确认弹窗（批量导入/删除确认） |
 | `TextDialog.kt` | 应用风格文本弹窗（查看解析失败的文本） |
 | `ScreenPolicy.kt` | 按 `Prefs.blockScreenshots` 统一给 Activity 加/去 `FLAG_SECURE` |
@@ -106,6 +131,7 @@
 | `Prefs.kt` | `require_auth_on_open`、`block_screenshots` |
 | `app/src/test/.../TotpTest.kt` | RFC 6238 向量、Base32、otpauth 往返、多行文本与错误类型单元测试（13 个） |
 | `app/src/test/.../QrCodecTest.kt` | 多码 luma 解码单元测试（3 个） |
+| `app/src/test/.../ExportFileCodecTest.kt` | 文件格式、密码规则、PBKDF2 向量、加密往返、篡改/非法字段单元测试（6 个） |
 
 ## 维护注意
 
@@ -118,6 +144,9 @@
 - 首页列表项点击与涟漪：`entry_card` 自身 `clickable` 并绑定点击（不用 `ListView.setOnItemClickListener`），`ListView` 的 `listSelector` 设为 `@android:color/transparent`（否则默认 selector 会画出矩形阴影）；长按（card 与 codeView 都设 `OnLongClickListener`）直接调 `startEntryDrag` 开始拖动并返回 true。
 - `block_screenshots` 默认 true；「截图验证」前需在设置里关闭，测完恢复。
 - 图标 `ic_launcher.xml`：无 monochrome。
+- 文件加密版本 1 的算法参数固定在 `ExportFileCodec`（`PBKDF2WithHmacSHA256` 600000 次 / `AES-256-GCM`），文件里不写 `cipher`、`kdf`、`iterations`；升级参数必须提升 `version` 并保留旧版本解析；AAD 使用内置常量 + salt/iv。
+- 导出密码只允许 ASCII `0x21..0x7E`、至少 8 位、不 trim/归一化；忘记无法恢复；密码字段 `saveEnabled=false`，禁止进入 `onSaveInstanceState`；`ExportFileActivity` 从 SAF 返回成功时允许完成本次导出，取消/失败后恢复 `AuthGate` 过期检查。
+- 文件导入和文本导入共用 `ImportFlow`；改导入确认、失败行展示或去重逻辑只改这里。
 - 没有 git 仓库时 `versionName` 的 commit 段为 `unknown`（`app/build.gradle.kts` 的 `gitShortCommitId` 回退）。
 
 ## 待验证
@@ -127,19 +156,21 @@
   2. 从图片选择（相册中 TOTP 二维码截图）识别添加；手动添加（Base32 小写/带空格/带 `=`）与「高级设置」展开后改算法/位数/周期；
   3. 编辑（仅名称/账户可改，密钥/算法/位数/周期隐藏且保存后保持原值）、删除（确认弹窗为应用风格弹窗，确认按钮红色）、重复提示；
   4. 单项导出：弹出 BiometricPrompt（或锁屏凭证页），通过后显示二维码；取消/失败不显示；再次导出需重新验证；
-  5. 全部导出：验证一次 → 第 1 条 → 「下一个」逐条到「完成」；导出页返回后重进需重新验证；
+  5. 二维码导出：验证一次 → 第 1 条 → 「下一个」逐条到「完成」；导出页返回后重进需重新验证；
   6. 「打开应用时验证身份」：冷启动验证、退后台 <60 秒不验证、>60 秒验证；关闭后不验证；导出页退后台 >60 秒回来会退出；
   7. 设备未设置锁屏时：导出被拒绝并提示；设置页开关不能开启；
   8. 「禁止截屏」开/关切换立即生效；开启时导出页等无法截屏、最近任务不显示内容；
   9. 杀掉进程重启后数据仍在（AndroidKeyStore 主 key 正常解密）；
   10. StrongBox 设备确认主 key 生成在 StrongBox，不支持时回退 TEE；`adb shell dumpsys keystore` 可辅助确认；
   11. 旋转屏幕（导出页 index 保持、编辑页内容）；
-  12. 导出页「复制文本」：剪贴板为当前条目的 otpauth URI（与二维码内容一致），toast「已复制文本」；全部导出翻页后复制内容随当前条目变化；进入全部导出页：剪贴板自动为全部条目的 otpauth URI（每行一个、顺序与主页一致），toast「已复制 N 条文本」；旋转屏幕后不重复复制；单条导出页不自动复制；
+  12. 导出页「复制文本」：剪贴板为当前条目的 otpauth URI（与二维码内容一致），toast「已复制文本」；二维码导出翻页后复制内容随当前条目变化；「导出到剪贴板」：剪贴板为全部条目的 otpauth URI（每行一个、顺序与主页一致），弹窗提示「已复制 N 条文本」；二维码导出页不再自动复制全部文本。
   13. 导出页点击二维码：屏幕亮度切到最高，再点一次恢复系统亮度；旋转屏幕后亮度状态保持；
   14. 首页无条目时显示空态（二维码图标 +「还没有账户」+ 说明）；条目卡片三行显示（名称 / 账户 / 验证码 + 圆环）；
   15. 首次进入扫码页自动弹相机权限请求；拒绝后显示「相机权限已被拒绝」（可再询问时「授予相机权限」，永久拒绝时「前往设置」）；
   16. 相机画面内有 2 个以上 otpauth 二维码：画面冻结变暗、每个码中心出现圆形箭头；点箭头进对应确认页；点「取消」/空白处恢复预览且 2 秒内不再弹；只有 1 个码时仍自动跳转。
-  17. FAB 菜单「文本导入」：打开二级页显示多行输入框（硬换行处有间距、自动换行无额外间距）；输入单条 otpauth 链接点「导入」跳「确认添加」页并预填；输入多行 otpauth 文本（每行一个，与全部导出文本一致）时弹确认弹窗「总共检测到 N 个账号，是否导入」（按钮「取消」/「导入」），确认后批量导入（重复项跳过并提示）并回到主页、取消不导入；混合有效/无效行时弹窗提示「总共检测到 N 个账号，M 行解析失败，是否导入」，弹窗内提供「查看解析失败的文本」按钮（点击弹窗显示失败行及错误原因，可选中，关闭后回到确认弹窗）；全部解析失败时弹窗显示「第 N 行：错误」+ 原文（不 toast）；空文本仍有 toast；键盘弹出时输入框不被遮挡。
+  17. FAB 菜单「文本导入」：打开二级页显示多行输入框（硬换行处有间距、自动换行无额外间距）；输入单条 otpauth 链接点「导入」跳「确认添加」页并预填；输入多行 otpauth 文本（每行一个，与导出到剪贴板文本一致）时弹确认弹窗「总共检测到 N 个账号，是否导入」（按钮「取消」/「导入」），确认后批量导入（重复项跳过并提示）并回到主页、取消不导入；混合有效/无效行时弹窗提示「总共检测到 N 个账号，M 行解析失败，是否导入」，弹窗内提供「查看解析失败的文本」按钮（点击弹窗显示失败行及错误原因，可选中，关闭后回到确认弹窗）；全部解析失败时弹窗显示「第 N 行：错误」+ 原文（不 toast）；空文本仍有 toast；键盘弹出时输入框不被遮挡。
   18. 编辑/添加点「保存」后立即 toast 并回到首页（无停顿）；连续快速点保存不会重复添加；保存后杀掉进程重启，修改仍在（异步写盘已落盘）。
-
-
+  19. 导出到文件（加密）：验证身份 → 单页默认两个密码框 → 输入匹配的 ASCII 可见密码（至少 8 位）→ 选择文件位置 → 成功 toast；再次选择文件并用同样密码可导入；密码错误/文件被篡改统一提示「密码错误或文件已损坏」。
+  20. 导出到文件（明文）：勾选「明文导出（不推荐）」后两个密码框清空且不可输入，安全提醒此时才出现，按钮变为「导出明文文件」；取消勾选后密码框恢复空白可输入；明文文件可被「从文件导入」直接读取，不需要密码。
+  21. 密码校验：空格、Tab、换行、中文、全角符号、emoji、不可见字符被拒绝；长度不足 8 位、两次输入不一致被拒绝；提示忘记密码无法恢复。
+  22. 从文件导入：明文文件直接进入导入确认；加密文件弹密码框；单条跳确认添加，多条弹确认框后批量导入（重复跳过、只追加不覆盖）；解析失败行可查看；超过 10 MiB 提示文件过大；取消文件选择器不产生文件/导入。

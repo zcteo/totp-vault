@@ -9,6 +9,16 @@
     android:paddingEnd="24dp"
     android:paddingBottom="12dp">
 
+    <TextView
+        android:id="@+id/dialog_title"
+        style="@style/SectionTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <io.github.zcteo.totpvault.MaxHeightScrollView
         android:id="@+id/dialog_scroll"
         android:layout_width="match_parent"

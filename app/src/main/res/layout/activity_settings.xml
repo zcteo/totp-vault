@@ -124,7 +124,7 @@
                 android:orientation="vertical">
 
                 <LinearLayout
-                    android:id="@+id/export_all_row"
+                    android:id="@+id/import_export_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="?android:attr/selectableItemBackground"
@@ -144,11 +144,11 @@
 
                         <TextView
                             style="@style/EntryTitle"
-                            android:text="@string/export_all" />
+                            android:text="@string/settings_import_export_title" />
 
                         <TextView
                             style="@style/EntrySummary"
-                            android:text="@string/settings_export_all_summary" />
+                            android:text="@string/settings_import_export_summary" />
                     </LinearLayout>
 
                     <ImageView

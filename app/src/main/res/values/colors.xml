@@ -10,9 +10,7 @@
     <color name="failure">#B3261E</color>
     <color name="ring_track">#DCE3EC</color>
     <color name="input">#EEF2F9</color>
+    <color name="input_disabled">#DCE2EC</color>
+    <color name="input_disabled_stroke">#BFC8D6</color>
     <color name="divider">#E5E8EF</color>
 </resources>
-
-
-
-
