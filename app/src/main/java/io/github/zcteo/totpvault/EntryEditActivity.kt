@@ -1,7 +1,6 @@
 package io.github.zcteo.totpvault
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
@@ -190,12 +189,14 @@ class EntryEditActivity : Activity() {
 
     private fun confirmDelete() {
         val id = entryId ?: return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.delete_title)
-            .setMessage(R.string.delete_message)
-            .setPositiveButton(R.string.action_delete) { _, _ -> deleteEntry(id) }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        ConfirmDialog.show(
+            activity = this,
+            message = getString(R.string.delete_message),
+            confirmText = getString(R.string.action_delete),
+            cancelText = getString(R.string.action_cancel),
+            destructive = true,
+            onConfirm = { deleteEntry(id) }
+        )
     }
 
     private fun deleteEntry(id: String) {

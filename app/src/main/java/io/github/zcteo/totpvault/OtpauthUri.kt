@@ -17,20 +17,41 @@ object OtpauthUri {
         val period: Int = 30
     )
 
+    /** 解析错误类型（强类型），`detail` 为界面展示文案。 */
+    sealed class ParseError(val detail: String) {
+        object NotOtpauth : ParseError("不是 otpauth URL")
+        object MissingType : ParseError("缺少 URL 类型")
+        object UnsupportedType : ParseError("仅支持 totp 类型")
+        object InvalidEncoding : ParseError("无效的 URL 编码")
+        object MissingSecret : ParseError("URL 缺少密钥")
+        object InvalidSecret : ParseError("密钥不是有效的 Base32")
+        data class UnsupportedAlgorithm(val value: String) : ParseError("不支持的算法：$value")
+        data class InvalidDigits(val value: String) : ParseError("位数无效：$value")
+        data class InvalidPeriod(val value: String) : ParseError("周期无效：$value")
+        data class OutOfRange(val reason: String) : ParseError(reason)
+        data class Unknown(val reason: String) : ParseError(reason)
+    }
+
+    /** 解析失败时抛出，携带强类型错误。 */
+    class ParseException(val error: ParseError) : IllegalArgumentException(error.detail)
+
+    /** 多行文本中无法解析的一行。 */
+    data class FailedLine(val lineNumber: Int, val text: String, val error: ParseError)
+
     fun parse(raw: String): Data {
         val text = raw.trim()
         if (!text.startsWith(SCHEME_PREFIX, ignoreCase = true)) {
-            throw IllegalArgumentException("不是 otpauth 二维码")
+            throw ParseException(ParseError.NotOtpauth)
         }
         val rest = text.substring(SCHEME_PREFIX.length)
         val queryIndex = rest.indexOf('?')
         val head = if (queryIndex >= 0) rest.substring(0, queryIndex) else rest
         val query = if (queryIndex >= 0) rest.substring(queryIndex + 1) else ""
         val slash = head.indexOf('/')
-        if (slash <= 0) throw IllegalArgumentException("缺少二维码类型")
+        if (slash <= 0) throw ParseException(ParseError.MissingType)
         val type = head.substring(0, slash)
         if (!type.equals("totp", ignoreCase = true)) {
-            throw IllegalArgumentException("仅支持 totp 类型")
+            throw ParseException(ParseError.UnsupportedType)
         }
         val label = decode(head.substring(slash + 1)).trim()
         val params = HashMap<String, String>()
@@ -48,23 +69,33 @@ object OtpauthUri {
             if (issuer.isEmpty()) issuer = label.substring(0, colon).trim()
             account = label.substring(colon + 1).trim()
         } else {
-            // 无冒号（没有名称前缀）：? 前面的 label 内容默认填入账户栏
-            account = label
+            // 无冒号（没有名称前缀）：? 前的 label 内容默认填入账户栏；
+            // 若与 query 的 issuer 相同（忽略大小写），则不再重复填入，账户留空
+            account = if (issuer.isNotEmpty() && label.equals(issuer, ignoreCase = true)) "" else label
         }
 
         val secretRaw = params["secret"]?.trim().orEmpty()
-        if (secretRaw.isEmpty()) throw IllegalArgumentException("二维码缺少密钥")
+        if (secretRaw.isEmpty()) throw ParseException(ParseError.MissingSecret)
         val secret = Base32.normalize(secretRaw)
-            ?: throw IllegalArgumentException("二维码密钥不是有效的 Base32")
+            ?: throw ParseException(ParseError.InvalidSecret)
 
-        val algorithm = TotpAlgorithm.fromId(params["algorithm"]?.takeIf { it.isNotBlank() } ?: DEFAULT_ALGORITHM)
+        val algorithmValue = params["algorithm"]?.takeIf { it.isNotBlank() } ?: DEFAULT_ALGORITHM
+        val algorithm = try {
+            TotpAlgorithm.fromId(algorithmValue)
+        } catch (_: IllegalArgumentException) {
+            throw ParseException(ParseError.UnsupportedAlgorithm(algorithmValue))
+        }
         val digits = params["digits"]?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            it.toIntOrNull() ?: throw IllegalArgumentException("位数无效：$it")
+            it.toIntOrNull() ?: throw ParseException(ParseError.InvalidDigits(it))
         } ?: DEFAULT_DIGITS
         val period = params["period"]?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            it.toIntOrNull() ?: throw IllegalArgumentException("周期无效：$it")
+            it.toIntOrNull() ?: throw ParseException(ParseError.InvalidPeriod(it))
         } ?: DEFAULT_PERIOD
-        TotpEntry.requireValid(digits, period)
+        try {
+            TotpEntry.requireValid(digits, period)
+        } catch (e: IllegalArgumentException) {
+            throw ParseException(ParseError.OutOfRange(e.message ?: "参数超出范围"))
+        }
 
         return Data(
             issuer = issuer,
@@ -94,6 +125,32 @@ object OtpauthUri {
         return sb.toString()
     }
 
+    /** 多条导出文本：每行一个 otpauth URI。 */
+    fun buildLines(entries: List<TotpEntry>): String = entries.joinToString("\n") { build(it) }
+
+    /** 多行文本解析结果：成功解析的条目 + 无法解析的行（空行不计）。 */
+    data class ParsedLines(val entries: List<Data>, val failedLines: List<FailedLine>)
+
+    /** 解析多行文本（每行一个 otpauth URI）：忽略空行，返回成功条目与带强类型错误的失败行。 */
+    fun parseLines(text: String): ParsedLines {
+        val entries = ArrayList<Data>()
+        val failed = ArrayList<FailedLine>()
+        var lineNumber = 0
+        for (line in text.lineSequence()) {
+            lineNumber++
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            try {
+                entries.add(parse(trimmed))
+            } catch (e: ParseException) {
+                failed.add(FailedLine(lineNumber, trimmed, e.error))
+            } catch (e: Exception) {
+                failed.add(FailedLine(lineNumber, trimmed, ParseError.Unknown(e.message ?: "无法解析")))
+            }
+        }
+        return ParsedLines(entries, failed)
+    }
+
     private fun encode(value: String): String {
         val sb = StringBuilder()
         for (b in value.toByteArray(Charsets.UTF_8)) {
@@ -115,10 +172,10 @@ object OtpauthUri {
         while (i < value.length) {
             val c = value[i]
             if (c == '%') {
-                if (i + 2 >= value.length) throw IllegalArgumentException("无效的 URL 编码")
+                if (i + 2 >= value.length) throw ParseException(ParseError.InvalidEncoding)
                 val hi = Character.digit(value[i + 1], 16)
                 val lo = Character.digit(value[i + 2], 16)
-                if (hi < 0 || lo < 0) throw IllegalArgumentException("无效的 URL 编码")
+                if (hi < 0 || lo < 0) throw ParseException(ParseError.InvalidEncoding)
                 out.write((hi shl 4) or lo)
                 i += 3
             } else if (c == '+') {

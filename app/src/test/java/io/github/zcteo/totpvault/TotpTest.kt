@@ -177,6 +177,72 @@ class TotpTest {
         }
         assertFalse(OtpauthUri.build(entry(seedSha1).copy(issuer = "")).contains("issuer="))
         assertNotNull(OtpauthUri.parse(OtpauthUri.build(entry(seedSha1))))
+
+        // ? 前的内容与 issuer 相同（忽略大小写）时不再填入账户栏
+        val labelEqualsIssuer = OtpauthUri.parse("otpauth://totp/Acme?secret=JBSWY3DPEHPK3PXP&issuer=ACME")
+        assertEquals("ACME", labelEqualsIssuer.issuer)
+        assertEquals("", labelEqualsIssuer.account)
+        val labelDiffers = OtpauthUri.parse("otpauth://totp/acme-user?secret=JBSWY3DPEHPK3PXP&issuer=Acme")
+        assertEquals("Acme", labelDiffers.issuer)
+        assertEquals("acme-user", labelDiffers.account)
+    }
+
+    @Test
+    fun otpauthMultiLineRoundTrip() {
+        val first = entry(seedSha1).copy(issuer = "Acme", account = "alice")
+        val second = TotpEntry(
+            id = "id2",
+            issuer = "GitHub",
+            account = "bob@example.com",
+            secret = "JBSWY3DPEHPK3PXP",
+            algorithm = TotpAlgorithm.SHA256,
+            digits = 8,
+            period = 60
+        )
+        val text = OtpauthUri.buildLines(listOf(first, second))
+        val lines = text.split("\n")
+        assertEquals(2, lines.size)
+        assertEquals(OtpauthUri.build(first), lines[0])
+        assertEquals(OtpauthUri.build(second), lines[1])
+
+        val parsed = OtpauthUri.parseLines("\n  ${lines[0]}  \r\n\n${lines[1]}\n不是链接\n")
+        assertEquals(2, parsed.entries.size)
+        assertEquals(1, parsed.failedLines.size)
+        assertEquals(5, parsed.failedLines[0].lineNumber)
+        assertEquals("不是链接", parsed.failedLines[0].text)
+        assertEquals(OtpauthUri.ParseError.NotOtpauth, parsed.failedLines[0].error)
+        assertEquals("Acme", parsed.entries[0].issuer)
+        assertEquals("alice", parsed.entries[0].account)
+        assertEquals(first.secret, parsed.entries[0].secret)
+        assertEquals("GitHub", parsed.entries[1].issuer)
+        assertEquals("bob@example.com", parsed.entries[1].account)
+        assertEquals(TotpAlgorithm.SHA256, parsed.entries[1].algorithm)
+        assertEquals(8, parsed.entries[1].digits)
+        assertEquals(60, parsed.entries[1].period)
+        val invalid = OtpauthUri.parseLines("hello\n\nworld")
+        assertTrue(invalid.entries.isEmpty())
+        assertEquals(listOf("hello", "world"), invalid.failedLines.map { it.text })
+        assertTrue(invalid.failedLines.all { it.error == OtpauthUri.ParseError.NotOtpauth })
+    }
+
+    @Test
+    fun otpauthParseErrorTypes() {
+        assertParseError(OtpauthUri.ParseError.NotOtpauth, "https://example.com/?secret=JBSWY3DPEHPK3PXP")
+        assertParseError(OtpauthUri.ParseError.MissingType, "otpauth://")
+        assertParseError(OtpauthUri.ParseError.UnsupportedType, "otpauth://hotp/ACME:user?secret=JBSWY3DPEHPK3PXP&counter=1")
+        assertParseError(OtpauthUri.ParseError.MissingSecret, "otpauth://totp/ACME:user?algorithm=SHA1")
+        assertParseError(OtpauthUri.ParseError.InvalidSecret, "otpauth://totp/ACME:user?secret=!!!")
+        assertParseError(OtpauthUri.ParseError.UnsupportedAlgorithm("MD5"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&algorithm=MD5")
+        assertParseError(OtpauthUri.ParseError.InvalidDigits("x"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&digits=x")
+        assertParseError(OtpauthUri.ParseError.InvalidPeriod("y"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&period=y")
+        assertParseError(OtpauthUri.ParseError.OutOfRange("位数必须在 6–8 之间"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&digits=9")
+        assertParseError(OtpauthUri.ParseError.InvalidEncoding, "otpauth://totp/ACME%2:user?secret=JBSWY3DPEHPK3PXP")
+    }
+
+    private fun assertParseError(error: OtpauthUri.ParseError, raw: String) {
+        val e = assertThrows(OtpauthUri.ParseException::class.java) { OtpauthUri.parse(raw) }
+        assertEquals(error, e.error)
+        assertEquals(error.detail, e.message)
     }
 }
 

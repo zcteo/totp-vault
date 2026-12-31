@@ -6,6 +6,7 @@
     <string name="action_done">完成</string>
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
+    <string name="action_import">导入</string>
     <string name="action_delete">删除</string>
     <string name="action_save">保存</string>
     <string name="action_settings">设置</string>
@@ -21,7 +22,7 @@
     <string name="add_scan_qr">扫描二维码</string>
     <string name="add_manual_entry">手动输入</string>
     <string name="add_scan_image">选择图片</string>
-    <string name="add_clipboard_import">剪贴板导入</string>
+    <string name="add_text_import">文本导入</string>
     <string name="export_all">全部导出</string>
 
     <string name="empty_list_title">还没有账户</string>
@@ -40,17 +41,22 @@
     <string name="saved">已保存</string>
     <string name="code_copied">已复制验证码</string>
     <string name="text_copied">已复制文本</string>
+    <string name="all_text_copied">已复制 %1$d 条文本</string>
     <string name="deleted">已删除</string>
     <string name="image_decode_failed">图片中未找到二维码</string>
-    <string name="clipboard_empty">剪贴板为空</string>
-    <string name="clipboard_not_otp">剪贴板内容不是 TOTP 链接</string>
-    <string name="clipboard_parse_failed">无法解析链接：%1$s</string>
+    <string name="text_import_empty">请粘贴或输入文本</string>
+    <string name="text_import_hint">粘贴 otpauth 链接，每行一个</string>
+
+    <string name="text_import_batch_confirm">总共检测到 %1$d 个账号，是否导入</string>
+    <string name="text_import_partial_confirm">总共检测到 %1$d 个账号，%2$d 行解析失败，是否导入</string>
+    <string name="text_import_view_failed">查看解析失败的文本</string>
+    <string name="batch_imported">已导入 %1$d 个</string>
+    <string name="batch_imported_skipped">已导入 %1$d 个，跳过 %2$d 个重复</string>
     <string name="save_failed">保存失败：%1$s</string>
     <string name="secret_invalid">密钥不是有效的 Base32</string>
     <string name="period_invalid">周期必须在 1–300 秒之间</string>
     <string name="name_required">请至少填写名称或账户</string>
 
-    <string name="delete_title">删除验证码</string>
     <string name="delete_message">删除后无法恢复，确定要删除吗？</string>
 
     <string name="title_add_manual">手动添加</string>
@@ -89,7 +95,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_block_screenshots_title">禁止截屏</string>
     <string name="settings_block_screenshots_summary">开启后应用内页面禁止截屏和最近任务预览</string>
-    <string name="settings_export_all_summary">验证身份后逐条展示全部账户的导出二维码</string>
+    <string name="settings_export_all_summary">验证身份后逐条展示导出二维码，并自动复制全部文本（每行一个）</string>
     <string name="settings_about_title">关于</string>
     <string name="settings_about_summary">导出验证说明、数据安全说明</string>
     <string name="about_title">关于</string>

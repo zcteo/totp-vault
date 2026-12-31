@@ -45,7 +45,7 @@ object VaultStore {
     fun find(context: Context, id: String?): TotpEntry? =
         if (id.isNullOrBlank()) null else entries(context).firstOrNull { it.id == id }
 
-    /** 相同（发行方、账号、密钥）的条目视为重复，返回 false 且不保存。 */
+    /** 密钥（secret）相同的条目视为重复，返回 false 且不保存。 */
     @Synchronized
     fun add(context: Context, entry: TotpEntry): Boolean {
         val list = entries(context).toMutableList()
@@ -53,6 +53,20 @@ object VaultStore {
         list.add(entry)
         save(context, list)
         return true
+    }
+
+    /** 批量添加：跳过与已有条目或本批次重复的项，返回实际新增数量。 */
+    @Synchronized
+    fun addAll(context: Context, items: List<TotpEntry>): Int {
+        val list = entries(context).toMutableList()
+        var added = 0
+        for (entry in items) {
+            if (list.any { sameIdentity(it, entry) }) continue
+            list.add(entry)
+            added++
+        }
+        if (added > 0) save(context, list)
+        return added
     }
 
     @Synchronized
@@ -81,10 +95,8 @@ object VaultStore {
         save(context, ordered)
     }
 
-    private fun sameIdentity(a: TotpEntry, b: TotpEntry): Boolean =
-        a.issuer.equals(b.issuer, ignoreCase = true) &&
-            a.account.equals(b.account, ignoreCase = true) &&
-            a.secret == b.secret
+    /** 只看密钥：secret 相同即视为相同账户（重复）。 */
+    private fun sameIdentity(a: TotpEntry, b: TotpEntry): Boolean = a.secret == b.secret
 
     /** 立即更新内存缓存，加密与 fsync 写盘放到后台单线程队列，避免调用方卡顿。 */
     private fun save(context: Context, list: List<TotpEntry>) {
