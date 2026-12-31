@@ -71,13 +71,6 @@ class MainActivity : Activity() {
         adapter = EntryAdapter()
         listView.adapter = adapter
         listView.emptyView = findViewById(R.id.empty_view)
-        listView.setOnItemClickListener { _, _, position, _ ->
-            val entry = entries.getOrNull(position) ?: return@setOnItemClickListener
-            startActivity(
-                Intent(this, EntryEditActivity::class.java)
-                    .putExtra(EntryEditActivity.EXTRA_ENTRY_ID, entry.id)
-            )
-        }
         sortTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
         listView.setOnTouchListener { _, event -> handleSortTouch(event) }
         listView.setOnDragListener { _, event -> handleEntryDrag(event) }
@@ -411,7 +404,12 @@ class MainActivity : Activity() {
                 view.tag = null
             }
         }
-        if (placeholder) return
+        if (placeholder) {
+            // 先清监听再关 clickable（setOnClickListener(null) 在不可点击时会重新打开 CLICKABLE）
+            card.setOnClickListener(null)
+            card.isClickable = false
+            return
+        }
         val entry = entries[position]
         val issuerView = view.findViewById<TextView>(R.id.entry_issuer)
         val accountView = view.findViewById<TextView>(R.id.entry_account)
@@ -426,8 +424,16 @@ class MainActivity : Activity() {
         bindCode(view, entry, TotpGenerator.nowSeconds())
         val codeView = view.findViewById<TextView>(R.id.entry_code)
         if (sortMode) {
+            // 排序模式由列表的触摸监听统一处理拖动，卡片/验证码不能消费 DOWN 事件；
+            // 必须先清监听再关 clickable（setOnClickListener(null) 在不可点击时会重新打开 CLICKABLE）
+            card.setOnClickListener(null)
             codeView.setOnClickListener(null)
+            card.isClickable = false
+            codeView.isClickable = false
         } else {
+            card.isClickable = true
+            codeView.isClickable = true
+            card.setOnClickListener { openEntry(entry) }
             codeView.setOnClickListener { copyCode(entry) }
         }
     }
@@ -605,6 +611,13 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun openEntry(entry: TotpEntry) {
+        startActivity(
+            Intent(this, EntryEditActivity::class.java)
+                .putExtra(EntryEditActivity.EXTRA_ENTRY_ID, entry.id)
+        )
+    }
 
     private fun copyCode(entry: TotpEntry) {
         val code = try {

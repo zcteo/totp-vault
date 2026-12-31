@@ -84,7 +84,8 @@ adb shell am start -W -n io.github.zcteo.totpvault.debug/io.github.zcteo.totpvau
 ### 5.3 验收要求
 
 - 每次功能改动至少通过 `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:lintDebug`；发布前通过 `:app:lintRelease :app:assembleRelease`。
-- 涉及加密存储/验证/扫码的改动需在真机验证并记录；只有编译结果时明确写“未在真机验证”。
+- 未明确要求验证时，构建通过后把 debug APK 安装到手机即可，不自行做真机验证（不要额外跑 adb 交互、uiautomator、截图、日志调试等流程）。
+- 只有用户明确要求“验证/测试/跑一遍”时，才在真机做相应验证并记录结果；涉及加密存储/验证/扫码的改动也一样，用户没要求时不要自行验证。
 
 ### 5.4 签名与发布
 
@@ -103,5 +104,5 @@ adb shell am start -W -n io.github.zcteo.totpvault.debug/io.github.zcteo.totpvau
 1. `git status -sb` 与 `git log --oneline -3`，确认当前分支和工作区状态；
 2. 阅读 `docs/HANDOFF.md`（实现细节、待验证项以它为准）；
 3. 确认需求未超出第 2 节边界；
-4. 改动后统一单元测试 + 构建 + lint；是否提交以用户明确指令为准。
+4. 改动后统一单元测试 + 构建 + lint，并安装到手机；未明确要求时不做真机验证；是否提交以用户明确指令为准。
 
