@@ -191,8 +191,12 @@ jobs:
             -o "$work/release_get.json" -w '%{http_code}' \
             --data-urlencode "access_token@$work/token" \
             "${api}/releases/tags/${tag}")"
+          old_id=""
           if [[ "$code" == "200" ]]; then
-            old_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$work/release_get.json")"
+            # Gitee 对不存在的 tag 会返回 200 + null，需按 JSON 内容判断
+            old_id="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["id"] if isinstance(d, dict) and d.get("id") else "")' "$work/release_get.json")"
+          fi
+          if [[ -n "$old_id" ]]; then
             echo "Gitee 发行版 ${tag} 已存在（id=${old_id}），删除后重新创建"
             del_code="$(curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 \
               -o "$work/release_delete.json" -w '%{http_code}' \
@@ -228,7 +232,11 @@ jobs:
             echo "::error::请确认 Gitee 仓库 ${owner_repo} 存在且至少有一次提交（如初始化 README），令牌具备 projects 权限"
             exit 1
           fi
-          release_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$work/release_create.json")"
+          release_id="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("id", "") if isinstance(d, dict) else "")' "$work/release_create.json")"
+          if [[ -z "$release_id" ]]; then
+            echo "::error::创建 Gitee 发行版返回异常：$(cat "$work/release_create.json")"
+            exit 1
+          fi
           echo "已创建 Gitee 发行版 ${tag}（tag 指向 ${default_branch} 最新提交，id=${release_id}）"
 
           # 删除同名旧附件，便于工作流重跑
