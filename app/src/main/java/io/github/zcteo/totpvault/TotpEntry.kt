@@ -10,7 +10,10 @@ enum class TotpAlgorithm(val id: String, val macName: String) {
     companion object {
         fun fromId(value: String?): TotpAlgorithm =
             entries.firstOrNull { it.id.equals(value?.trim(), ignoreCase = true) }
-                ?: throw IllegalArgumentException("不支持的算法：${value.orEmpty()}")
+                ?: throw LocalizedException(
+                    R.string.parse_error_unsupported_algorithm,
+                    listOf(value.orEmpty())
+                )
     }
 }
 
@@ -29,7 +32,7 @@ data class TotpEntry(
             issuer.isNotEmpty() && account.isNotEmpty() -> "$issuer · $account"
             issuer.isNotEmpty() -> issuer
             account.isNotEmpty() -> account
-            else -> "未命名"
+            else -> ""
         }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -50,7 +53,7 @@ data class TotpEntry(
 
         fun fromJson(json: JSONObject): TotpEntry {
             val secret = Base32.normalize(json.getString("secret"))
-                ?: throw IllegalArgumentException("密钥不是有效的 Base32")
+                ?: throw LocalizedException(R.string.secret_invalid)
             val digits = json.optInt("digits", 6)
             val period = json.optInt("period", 30)
             requireValid(digits, period)
@@ -66,8 +69,8 @@ data class TotpEntry(
         }
 
         fun requireValid(digits: Int, period: Int) {
-            require(digits in MIN_DIGITS..MAX_DIGITS) { "位数必须在 $MIN_DIGITS–$MAX_DIGITS 之间" }
-            require(period in MIN_PERIOD..MAX_PERIOD) { "周期必须在 $MIN_PERIOD–$MAX_PERIOD 秒之间" }
+            if (digits !in MIN_DIGITS..MAX_DIGITS) throw LocalizedException(R.string.digits_invalid)
+            if (period !in MIN_PERIOD..MAX_PERIOD) throw LocalizedException(R.string.period_invalid)
         }
     }
 }

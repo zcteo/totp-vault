@@ -67,7 +67,7 @@ object ImportFlow {
         val added = try {
             VaultStore.addAll(activity, items)
         } catch (e: Exception) {
-            toast(activity, activity.getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
+            toast(activity, activity.getString(R.string.save_failed, e.displayMessage(activity)))
             return
         }
         val skipped = items.size - added
@@ -81,11 +81,18 @@ object ImportFlow {
 
     private fun showFailedLines(activity: Activity, failed: List<OtpauthUri.FailedLine>) {
         if (failed.isEmpty()) return
-        TextDialog.show(activity = activity, text = formatFailedLines(failed))
+        TextDialog.show(activity = activity, text = formatFailedLines(activity, failed))
     }
 
-    private fun formatFailedLines(failed: List<OtpauthUri.FailedLine>): String =
-        failed.joinToString("\n\n") { "第 ${it.lineNumber} 行：${it.error.detail}\n${it.text}" }
+    private fun formatFailedLines(activity: Activity, failed: List<OtpauthUri.FailedLine>): String =
+        failed.joinToString("\n\n") {
+            activity.getString(
+                R.string.import_failed_line,
+                it.lineNumber,
+                it.error.displayMessage(activity),
+                it.text
+            )
+        }
 
     private fun OtpauthUri.Data.toEntry(): TotpEntry = TotpEntry(
         id = UUID.randomUUID().toString(),

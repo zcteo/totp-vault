@@ -66,7 +66,7 @@ class ImportExportActivity : Activity() {
         val entries = try {
             VaultStore.entries(this)
         } catch (e: Exception) {
-            showFailure(getString(R.string.vault_load_failed, e.message ?: e.javaClass.simpleName))
+            showFailure(getString(R.string.vault_load_failed, e.displayMessage(this)))
             return
         }
         if (entries.isEmpty()) {
@@ -279,7 +279,7 @@ class ImportExportActivity : Activity() {
     private fun loadEntries(): List<TotpEntry>? = try {
         VaultStore.entries(this)
     } catch (e: Exception) {
-        toast(getString(R.string.vault_load_failed, e.message ?: e.javaClass.simpleName))
+        toast(getString(R.string.vault_load_failed, e.displayMessage(this)))
         null
     }
 

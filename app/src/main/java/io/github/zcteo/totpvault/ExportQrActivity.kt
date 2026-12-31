@@ -101,7 +101,7 @@ class ExportQrActivity : Activity() {
                 listOfNotNull(VaultStore.find(this, intent.getStringExtra(EXTRA_ENTRY_ID)))
             }
         } catch (e: Exception) {
-            toast(getString(R.string.vault_load_failed, e.message ?: e.javaClass.simpleName))
+            toast(getString(R.string.vault_load_failed, e.displayMessage(this)))
             emptyList()
         }
     }
@@ -111,7 +111,7 @@ class ExportQrActivity : Activity() {
         val widthPx = resources.displayMetrics.widthPixels
         val sizePx = minOf(widthPx - dp(96), dp(400))
         qrImage.setImageBitmap(QrCodec.encode(OtpauthUri.build(entry), sizePx))
-        nameView.text = entry.displayName
+        nameView.text = entry.displayName.ifEmpty { getString(R.string.unnamed_entry) }
         progressView.visibility = if (modeAll) View.VISIBLE else View.GONE
         progressView.text = getString(R.string.export_progress, index + 1, items.size)
         nextButton.text = when {

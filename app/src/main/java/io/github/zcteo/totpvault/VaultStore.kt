@@ -73,7 +73,7 @@ object VaultStore {
     fun update(context: Context, entry: TotpEntry): Boolean {
         val list = entries(context).toMutableList()
         val index = list.indexOfFirst { it.id == entry.id }
-        if (index < 0) throw IllegalArgumentException("条目不存在")
+        if (index < 0) throw LocalizedException(R.string.error_entry_not_found)
         if (list.any { it.id != entry.id && sameIdentity(it, entry) }) return false
         list[index] = entry
         save(context, list)
@@ -109,7 +109,7 @@ object VaultStore {
                 mainHandler.post {
                     Toast.makeText(
                         appContext,
-                        appContext.getString(R.string.save_failed, e.message ?: e.javaClass.simpleName),
+                        appContext.getString(R.string.save_failed, e.displayMessage(appContext)),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -127,7 +127,7 @@ object VaultStore {
         }
         if (!tmp.renameTo(target)) {
             target.delete()
-            if (!tmp.renameTo(target)) throw IllegalStateException("无法写入数据文件")
+            if (!tmp.renameTo(target)) throw LocalizedException(R.string.error_write_vault_failed)
         }
     }
 
@@ -136,16 +136,18 @@ object VaultStore {
         if (!file.exists()) return emptyList()
         val raw = file.readBytes()
         if (raw.size < 4 + 1 + IV_SIZE || String(raw, 0, 4, Charsets.US_ASCII) != MAGIC) {
-            throw IllegalStateException("数据文件格式无效")
+            throw LocalizedException(R.string.error_vault_invalid_format)
         }
         val version = raw[4].toInt() and 0xFF
-        if (version != FORMAT_VERSION) throw IllegalStateException("不支持的数据版本：$version")
+        if (version != FORMAT_VERSION) {
+            throw LocalizedException(R.string.error_vault_unsupported_version, listOf(version))
+        }
         val iv = raw.copyOfRange(5, 5 + IV_SIZE)
         val ciphertext = raw.copyOfRange(5 + IV_SIZE, raw.size)
         val plain = try {
             decrypt(iv, ciphertext).toString(Charsets.UTF_8)
         } catch (e: Exception) {
-            throw IllegalStateException("无法解密数据（密钥不可用或数据已损坏）", e)
+            throw LocalizedException(R.string.error_vault_decrypt_failed, cause = e)
         }
         return parse(plain)
     }

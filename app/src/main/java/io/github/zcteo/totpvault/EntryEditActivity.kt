@@ -163,7 +163,7 @@ class EntryEditActivity : Activity() {
             }
         } catch (e: Exception) {
             saving = false
-            toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
+            toast(getString(R.string.save_failed, e.displayMessage(this)))
             return
         }
         toast(getString(R.string.saved))
@@ -206,7 +206,7 @@ class EntryEditActivity : Activity() {
             VaultStore.delete(this, id)
         } catch (e: Exception) {
             saving = false
-            toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName))
+            toast(getString(R.string.save_failed, e.displayMessage(this)))
             return
         }
         toast(getString(R.string.deleted))

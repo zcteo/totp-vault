@@ -235,13 +235,12 @@ class TotpTest {
         assertParseError(OtpauthUri.ParseError.UnsupportedAlgorithm("MD5"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&algorithm=MD5")
         assertParseError(OtpauthUri.ParseError.InvalidDigits("x"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&digits=x")
         assertParseError(OtpauthUri.ParseError.InvalidPeriod("y"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&period=y")
-        assertParseError(OtpauthUri.ParseError.OutOfRange("位数必须在 6–8 之间"), "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&digits=9")
+        assertParseError(OtpauthUri.ParseError.OutOfRange, "otpauth://totp/ACME:user?secret=JBSWY3DPEHPK3PXP&digits=9")
         assertParseError(OtpauthUri.ParseError.InvalidEncoding, "otpauth://totp/ACME%2:user?secret=JBSWY3DPEHPK3PXP")
     }
 
     private fun assertParseError(error: OtpauthUri.ParseError, raw: String) {
         val e = assertThrows(OtpauthUri.ParseException::class.java) { OtpauthUri.parse(raw) }
         assertEquals(error, e.error)
-        assertEquals(error.detail, e.message)
     }
 }

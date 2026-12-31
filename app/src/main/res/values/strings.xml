@@ -148,4 +148,29 @@
     <string name="file_import_password_title">输入文件密码</string>
     <string name="file_import_password_message">该文件已加密，请输入导出时设置的密码</string>
     <string name="file_decrypting">正在解密文件…</string>
+
+
+    <string name="parse_error_not_otpauth">不是 otpauth URL</string>
+    <string name="parse_error_missing_type">缺少 URL 类型</string>
+    <string name="parse_error_unsupported_type">仅支持 totp 类型</string>
+    <string name="parse_error_invalid_encoding">无效的 URL 编码</string>
+    <string name="parse_error_missing_secret">URL 缺少密钥</string>
+    <string name="parse_error_unsupported_algorithm">不支持的算法：%1$s</string>
+    <string name="parse_error_invalid_digits">位数无效：%1$s</string>
+    <string name="parse_error_invalid_period">周期无效：%1$s</string>
+    <string name="parse_error_out_of_range">参数超出范围</string>
+    <string name="parse_error_unknown">无法解析</string>
+    <string name="digits_invalid">位数必须在 6–8 之间</string>
+
+    <string name="error_entry_not_found">条目不存在</string>
+    <string name="error_write_vault_failed">无法写入数据文件</string>
+    <string name="error_vault_invalid_format">数据文件格式无效</string>
+    <string name="error_vault_unsupported_version">不支持的数据版本：%1$d</string>
+    <string name="error_vault_decrypt_failed">无法解密数据（密钥不可用或数据已损坏）</string>
+
+    <string name="auth_incomplete">身份验证未完成</string>
+    <string name="auth_cannot_start">无法启动身份验证</string>
+    <string name="auth_canceled">身份验证已取消</string>
+
+    <string name="import_failed_line">第 %1$d 行：%2$s\n%3$s</string>
 </resources>

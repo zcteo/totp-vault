@@ -93,7 +93,7 @@ class ExportFileActivity : Activity() {
         entries = try {
             VaultStore.entries(this)
         } catch (e: Exception) {
-            toast(getString(R.string.vault_load_failed, e.message ?: e.javaClass.simpleName))
+            toast(getString(R.string.vault_load_failed, e.displayMessage(this)))
             emptyList()
         }
         if (entries.isEmpty()) {

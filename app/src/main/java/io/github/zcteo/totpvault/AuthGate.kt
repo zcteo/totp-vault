@@ -27,7 +27,7 @@ object AuthGate {
     private var verifiedAt = 0L
     private var backgroundAt = 0L
     private var keyguardSuccess: (() -> Unit)? = null
-    private var keyguardCancel: ((String) -> Unit)? = null
+    private var keyguardCancel: (() -> Unit)? = null
 
     fun isDeviceSecure(context: Context): Boolean =
         context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
@@ -71,7 +71,7 @@ object AuthGate {
         onCancel: (String) -> Unit
     ) {
         if (!isDeviceSecure(activity)) {
-            onCancel("请先在系统设置中设置锁屏密码")
+            onCancel(activity.getString(R.string.need_device_lock))
             return
         }
         val canAuthenticate = try {
@@ -96,7 +96,10 @@ object AuthGate {
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                        onCancel(errString?.toString()?.takeIf { it.isNotBlank() } ?: "身份验证未完成")
+                        onCancel(
+                            errString?.toString()?.takeIf { it.isNotBlank() }
+                                ?: activity.getString(R.string.auth_incomplete)
+                        )
                     }
                 }
             )
@@ -106,11 +109,11 @@ object AuthGate {
         val intent = activity.getSystemService(KeyguardManager::class.java)
             ?.createConfirmDeviceCredentialIntent(title, subtitle)
         if (intent == null) {
-            onCancel("无法启动身份验证")
+            onCancel(activity.getString(R.string.auth_cannot_start))
             return
         }
         keyguardSuccess = onSuccess
-        keyguardCancel = onCancel
+        keyguardCancel = { onCancel(activity.getString(R.string.auth_canceled)) }
         activity.startActivityForResult(intent, REQ_KEYGUARD)
     }
 
@@ -125,7 +128,7 @@ object AuthGate {
             markVerified()
             success?.invoke()
         } else {
-            cancel?.invoke("身份验证已取消")
+            cancel?.invoke()
         }
     }
 }

@@ -371,7 +371,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         try {
             OtpauthUri.parse(text)
         } catch (e: Exception) {
-            toast(getString(R.string.unsupported_qr, e.message.orEmpty()))
+            toast(getString(R.string.unsupported_qr, e.displayMessage(this)))
             handled = false
             return
         }

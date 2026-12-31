@@ -22,7 +22,7 @@
 
 - `TotpGenerator`：RFC 6238（HmacSHA1/256/512 + 动态截断），`digits` 6..8，`period` 1..300；`remainingSeconds` 返回 1..period；`formatForDisplay` 把 6/8 位码分成两段（`123 456` / `1234 5678`）。
 - `OtpauthUri.build`：`otpauth://totp/{issuer}:{account}?secret=..[&issuer=..][&algorithm=..][&digits=..][&period=..]`，issuer/account 完整百分号编码，secret 大写无填充；issuer 为空时不带 `issuer` 参数；algorithm=SHA1、digits=6、period=30 为默认值时不写入 query（解析端缺省即默认值）。
-- `OtpauthUri.parse`：只接受 `otpauth://totp/...`；解析失败抛出 `ParseException`，携带强类型的 `ParseError`（`NotOtpauth`、`UnsupportedType`、`MissingSecret`、`InvalidSecret`、`UnsupportedAlgorithm`、`InvalidDigits`、`InvalidPeriod`、`OutOfRange`、`InvalidEncoding` 等，`detail` 为展示文案，`message` 与之一致）；label 形如 `issuer:account` 时冒号前为 issuer、后为 account，query 的 `issuer` 参数优先于 label 前缀；label 无冒号时整段视为 account（`?` 前的内容默认填入「账户」栏，名称留空），但若与 query 的 `issuer` 相同（忽略大小写）则账户留空；缺省 algorithm=SHA1、digits=6、period=30。
+- `OtpauthUri.parse`：只接受 `otpauth://totp/...`；解析失败抛出 `ParseException`，携带强类型的 `ParseError`（`NotOtpauth`、`UnsupportedType`、`MissingSecret`、`InvalidSecret`、`UnsupportedAlgorithm`、`InvalidDigits`、`InvalidPeriod`、`OutOfRange`、`InvalidEncoding` 等，展示文案在 `strings.xml` 中按 `detailRes`/`detailArgs` 解析，UI 用 `displayMessage(context)` 取文案）；label 形如 `issuer:account` 时冒号前为 issuer、后为 account，query 的 `issuer` 参数优先于 label 前缀；label 无冒号时整段视为 account（`?` 前的内容默认填入「账户」栏，名称留空），但若与 query 的 `issuer` 相同（忽略大小写）则账户留空；缺省 algorithm=SHA1、digits=6、period=30。
 - `Base32`：RFC 4648 无填充大写编码；解码容忍小写、空格、`-`、`=`；`normalize` 返回规范形式或 null。
 - 多行文本（批量导入/导出用）：`OtpauthUri.buildLines(entries)` 每行一个 `otpauth` URI（`\n` 连接，无尾随换行）；`OtpauthUri.parseLines(text)` 按行解析（`lineSequence`，忽略空行），返回 `ParsedLines(entries, failedLines)`：成功条目 + 失败行 `FailedLine(lineNumber, text, error: ParseError)`。
 
@@ -132,6 +132,7 @@
 | `QrOverlayView.kt` | 扫码页多码选择遮罩（变暗、二维码中心圆形箭头、取消、底部提示） |
 | `CountdownRingView.kt` | 条目倒计时环（细环 + 中心数字 + 顺时针收） |
 | `Prefs.kt` | `require_auth_on_open`、`block_screenshots`、`theme_mode` |
+| `AppText.kt` | `LocalizedException`（资源 ID 异常）与 `displayMessage(context)` 文案解析扩展 |
 | `ThemeController.kt` | 按 `Prefs.themeMode` 调 `UiModeManager.setApplicationNightMode` 切换应用夜间模式 |
 | `app/src/test/.../TotpTest.kt` | RFC 6238 向量、Base32、otpauth 往返、多行文本与错误类型单元测试（13 个） |
 | `app/src/test/.../QrCodecTest.kt` | 多码 luma 解码单元测试（3 个） |
@@ -152,6 +153,7 @@
 - 导出密码只允许 ASCII `0x21..0x7E`、至少 8 位、不 trim/归一化；忘记无法恢复；密码字段 `saveEnabled=false`，禁止进入 `onSaveInstanceState`；`ExportFileActivity` 从 SAF 返回成功时允许完成本次导出，取消/失败后恢复 `AuthGate` 过期检查。
 - 文件导入和文本导入共用 `ImportFlow`；改导入确认、失败行展示或去重逻辑只改这里。
 - 主题：`ThemeController.apply` 依赖 API 31 的 `UiModeManager.setApplicationNightMode`（minSdk 31，无需版本判断）；切换主题由系统重建 Activity，不要给 Activity 声明 `configChanges="uiMode"`。新增颜色需同时加到 `values/colors.xml` 与 `values-night/colors.xml`；不要在布局或代码里硬编码主题色（扫码页固定黑底白字、二维码固定黑白除外）。
+- 文案：只把要展示给用户的文案放进 `values/strings.xml`（便于后续多语言）；不展示的内部诊断消息、默认数值等保留在代码中。纯逻辑层（`OtpauthUri`、`TotpEntry`、`VaultStore` 等）无 Context，抛 `LocalizedException(资源 id, 参数列表, cause)`；UI 层统一用 `Throwable.displayMessage(context)` 取当前语言文案（`ParseException` 取 `error.detailRes/detailArgs`）。`ParseError` 用 `detailRes`/`detailArgs` 携带资源，`OtpauthUri.ParseException` 不带 message；`TotpEntry.displayName` 空名返回空串，由调用方用 `R.string.unnamed_entry` 兜底。协议/格式常量（算法 ID、JSON 字段、otpauth URI 等）与内部断言消息不属于文案，保留在代码中。
 - 没有 git 仓库时 `versionName` 的 commit 段为 `unknown`（`app/build.gradle.kts` 的 `gitShortCommitId` 回退）。
 
 ## 待验证

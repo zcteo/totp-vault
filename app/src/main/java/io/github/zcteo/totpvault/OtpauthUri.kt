@@ -17,23 +17,26 @@ object OtpauthUri {
         val period: Int = 30
     )
 
-    /** 解析错误类型（强类型），`detail` 为界面展示文案。 */
-    sealed class ParseError(val detail: String) {
-        object NotOtpauth : ParseError("不是 otpauth URL")
-        object MissingType : ParseError("缺少 URL 类型")
-        object UnsupportedType : ParseError("仅支持 totp 类型")
-        object InvalidEncoding : ParseError("无效的 URL 编码")
-        object MissingSecret : ParseError("URL 缺少密钥")
-        object InvalidSecret : ParseError("密钥不是有效的 Base32")
-        data class UnsupportedAlgorithm(val value: String) : ParseError("不支持的算法：$value")
-        data class InvalidDigits(val value: String) : ParseError("位数无效：$value")
-        data class InvalidPeriod(val value: String) : ParseError("周期无效：$value")
-        data class OutOfRange(val reason: String) : ParseError(reason)
-        data class Unknown(val reason: String) : ParseError(reason)
+    /** 解析错误类型（强类型），展示文案在 strings.xml 中按 `detailRes`/`detailArgs` 解析。 */
+    sealed class ParseError(val detailRes: Int, vararg val detailArgs: Any) {
+        object NotOtpauth : ParseError(R.string.parse_error_not_otpauth)
+        object MissingType : ParseError(R.string.parse_error_missing_type)
+        object UnsupportedType : ParseError(R.string.parse_error_unsupported_type)
+        object InvalidEncoding : ParseError(R.string.parse_error_invalid_encoding)
+        object MissingSecret : ParseError(R.string.parse_error_missing_secret)
+        object InvalidSecret : ParseError(R.string.secret_invalid)
+        data class UnsupportedAlgorithm(val value: String) :
+            ParseError(R.string.parse_error_unsupported_algorithm, value)
+        data class InvalidDigits(val value: String) :
+            ParseError(R.string.parse_error_invalid_digits, value)
+        data class InvalidPeriod(val value: String) :
+            ParseError(R.string.parse_error_invalid_period, value)
+        object OutOfRange : ParseError(R.string.parse_error_out_of_range)
+        object Unknown : ParseError(R.string.parse_error_unknown)
     }
 
     /** 解析失败时抛出，携带强类型错误。 */
-    class ParseException(val error: ParseError) : IllegalArgumentException(error.detail)
+    class ParseException(val error: ParseError) : IllegalArgumentException()
 
     /** 多行文本中无法解析的一行。 */
     data class FailedLine(val lineNumber: Int, val text: String, val error: ParseError)
@@ -82,7 +85,7 @@ object OtpauthUri {
         val algorithmValue = params["algorithm"]?.takeIf { it.isNotBlank() } ?: DEFAULT_ALGORITHM
         val algorithm = try {
             TotpAlgorithm.fromId(algorithmValue)
-        } catch (_: IllegalArgumentException) {
+        } catch (_: Exception) {
             throw ParseException(ParseError.UnsupportedAlgorithm(algorithmValue))
         }
         val digits = params["digits"]?.trim()?.takeIf { it.isNotEmpty() }?.let {
@@ -93,8 +96,8 @@ object OtpauthUri {
         } ?: DEFAULT_PERIOD
         try {
             TotpEntry.requireValid(digits, period)
-        } catch (e: IllegalArgumentException) {
-            throw ParseException(ParseError.OutOfRange(e.message ?: "参数超出范围"))
+        } catch (_: Exception) {
+            throw ParseException(ParseError.OutOfRange)
         }
 
         return Data(
@@ -144,8 +147,8 @@ object OtpauthUri {
                 entries.add(parse(trimmed))
             } catch (e: ParseException) {
                 failed.add(FailedLine(lineNumber, trimmed, e.error))
-            } catch (e: Exception) {
-                failed.add(FailedLine(lineNumber, trimmed, ParseError.Unknown(e.message ?: "无法解析")))
+            } catch (_: Exception) {
+                failed.add(FailedLine(lineNumber, trimmed, ParseError.Unknown))
             }
         }
         return ParsedLines(entries, failed)

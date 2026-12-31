@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             if (!loadErrorShown) {
                 loadErrorShown = true
-                toast(getString(R.string.vault_load_failed, e.message ?: e.javaClass.simpleName))
+                toast(getString(R.string.vault_load_failed, e.displayMessage(this)))
             }
             emptyList()
         }
@@ -309,7 +309,7 @@ class MainActivity : Activity() {
             val parsed = try {
                 OtpauthUri.parse(text)
             } catch (e: Exception) {
-                toast(getString(R.string.unsupported_qr, e.message.orEmpty()))
+                toast(getString(R.string.unsupported_qr, e.displayMessage(this)))
                 return
             }
             val entry = TotpEntry(
@@ -323,7 +323,7 @@ class MainActivity : Activity() {
             )
             if (VaultStore.add(this, entry)) {
                 reloadEntries()
-                toast(getString(R.string.entry_added, entry.displayName))
+                toast(getString(R.string.entry_added, entry.displayName.ifEmpty { getString(R.string.unnamed_entry) }))
             } else {
                 toast(getString(R.string.duplicate_entry))
             }
@@ -539,7 +539,7 @@ class MainActivity : Activity() {
             try {
                 VaultStore.reorder(this, snapshot)
             } catch (e: Exception) {
-                runOnUiThread { toast(getString(R.string.save_failed, e.message ?: e.javaClass.simpleName)) }
+                runOnUiThread { toast(getString(R.string.save_failed, e.displayMessage(this))) }
             }
         }.start()
     }
