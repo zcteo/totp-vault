@@ -1,5 +1,12 @@
 <resources>
     <string name="app_name">身份验证器</string>
+    <string name="export">导出</string>
+    <string name="export_file">导出到文件</string>
+    <string name="import_">导入</string>
+    <string name="export_qr">二维码导出</string>
+    <string name="about">关于</string>
+    <string name="settings">设置</string>
+    <string name="auth">验证身份</string>
 
     <string name="action_back">返回</string>
     <string name="action_next">下一个</string>
@@ -7,23 +14,17 @@
     <string name="action_close">关闭</string>
     <string name="action_cancel">取消</string>
     <string name="action_confirm">确定</string>
-    <string name="action_import">导入</string>
     <string name="dialog_success">成功</string>
     <string name="dialog_failure">失败</string>
     <string name="action_decrypt">解密</string>
     <string name="action_delete">删除</string>
     <string name="action_save">保存</string>
-    <string name="action_settings">设置</string>
-    <string name="action_export_qr">导出</string>
     <string name="action_copy_text">复制文本</string>
     <string name="action_open_settings">前往设置</string>
     <string name="action_grant_camera">授予相机权限</string>
-    <string name="action_retry_auth">验证身份</string>
     <string name="action_export_file">导出文件</string>
     <string name="action_export_plain_file">导出明文文件</string>
     <string name="unnamed_entry">未命名</string>
-
-    <string name="title_main">身份验证器</string>
     <string name="action_add_account">添加账户</string>
     <string name="add_scan_qr">扫描二维码</string>
     <string name="add_manual_entry">手动输入</string>
@@ -35,7 +36,6 @@
 
     <string name="lock_title">验证身份后可查看验证码</string>
     <string name="lock_hint">需要验证锁屏密码或生物识别</string>
-    <string name="auth_title">验证身份</string>
     <string name="auth_subtitle_open">解锁验证码列表</string>
     <string name="auth_subtitle_export">导出前需要验证身份</string>
 
@@ -69,8 +69,6 @@
     <string name="title_add_manual">手动添加</string>
     <string name="title_confirm_add">确认添加</string>
     <string name="title_edit_entry">编辑验证码</string>
-    <string name="title_export_qr">导出</string>
-    <string name="title_export_all">二维码导出</string>
     <string name="export_progress">第 %1$d / %2$d 个</string>
     <string name="export_hint">点击二维码切换屏幕亮度</string>
     <string name="export_all_hint">依次扫描二维码，完成后点击「下一个」</string>
@@ -83,11 +81,6 @@
     <string name="advanced_settings">高级设置</string>
     <string name="form_digits_label">位数</string>
     <string name="form_period_label">周期（秒）</string>
-    <string name="algorithm_sha1">SHA1</string>
-    <string name="algorithm_sha256">SHA256</string>
-    <string name="algorithm_sha512">SHA512</string>
-    <string name="digits_6">6 位</string>
-    <string name="digits_8">8 位</string>
 
     <string name="camera_permission_body">用于扫描 TOTP 二维码，不会保存或上传相机画面。</string>
     <string name="camera_permission_denied_title">相机权限已被拒绝</string>
@@ -98,26 +91,17 @@
     <string name="scan_title">扫码添加</string>
     <string name="scan_hint">对准 TOTP 二维码，自动识别</string>
     <string name="scan_multi_qr_hint">扫描到多个二维码，请选择一个打开</string>
-
-    <string name="settings_title">设置</string>
     <string name="settings_block_screenshots_title">禁止截屏</string>
     <string name="settings_block_screenshots_summary">开启后应用内页面禁止截屏和最近任务预览</string>
-    <string name="settings_import_export_title">导入导出</string>
     <string name="settings_import_export_summary">二维码、剪贴板、文件导出与文件导入</string>
-    <string name="import_export_title">导入导出</string>
-    <string name="import_export_section_export">导出</string>
-    <string name="import_export_section_import">导入</string>
-    <string name="export_qr_row_title">二维码导出</string>
+    <string name="settings_import_export_title">导入 &amp; 导出</string>
     <string name="export_qr_row_summary">逐条展示导出二维码</string>
     <string name="export_clipboard_row_title">导出到剪贴板</string>
     <string name="export_clipboard_row_summary">复制全部账号文本到剪切板，点击首页右下角「+」号通过文本导入</string>
-    <string name="export_file_row_title">导出到文件</string>
     <string name="export_file_row_summary">导出全部账号到文件，可选择密码加密或明文</string>
     <string name="import_file_row_title">从文件导入</string>
     <string name="import_file_row_summary">选择本应用导出的文件</string>
-    <string name="settings_about_title">关于</string>
     <string name="settings_about_summary">导出验证说明、数据安全说明</string>
-    <string name="about_title">关于</string>
     <string name="about_version">版本 %1$s</string>
     <string name="settings_auth_on_open_title">打开应用时验证身份</string>
     <string name="settings_auth_on_open_summary">开启后，冷启动或离开应用超过 60 秒再回来时需要验证锁屏密码或生物识别</string>
@@ -126,8 +110,6 @@
     <string name="settings_security_note_title">数据安全</string>
     <string name="settings_security_note_body">条目数据使用 AES-256-GCM 加密后保存在应用私有目录；主加密 key 生成并保存在 AndroidKeyStore（设备支持时优先使用 StrongBox 安全芯片），不可导出。导出到文件时可使用密码加密，密码忘记后无法恢复，本应用不提供找回或重置手段。卸载应用或清除数据会永久删除已保存的验证码。</string>
     <string name="need_device_lock">请先在系统设置中设置锁屏密码</string>
-
-    <string name="export_file_title">导出到文件</string>
     <string name="export_file_count">将导出 %1$d 个账号</string>
     <string name="export_file_password_section">导出密码</string>
     <string name="export_file_password_hint">至少 8 位，支持大小写字母、数字和英文符号</string>

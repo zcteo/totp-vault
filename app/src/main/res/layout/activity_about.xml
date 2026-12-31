@@ -27,7 +27,7 @@
 
         <TextView
             style="@style/PageTitle"
-            android:text="@string/about_title" />
+            android:text="@string/about" />
     </LinearLayout>
 
     <ScrollView

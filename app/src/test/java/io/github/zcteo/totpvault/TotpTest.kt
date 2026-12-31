@@ -245,5 +245,3 @@ class TotpTest {
         assertEquals(error.detail, e.message)
     }
 }
-
-

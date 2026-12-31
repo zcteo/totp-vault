@@ -114,5 +114,3 @@ object QrCodec {
         }
     }
 }
-
-

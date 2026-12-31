@@ -1,0 +1,15 @@
+root = true
+
+[*]
+charset = utf-8
+# line breaks
+end_of_line = lf
+indent_style = space
+indent_size = 4
+# remove any whitespace characters preceding newline characters
+trim_trailing_whitespace = true
+# ensure file ends with a newline when saving
+insert_final_newline = true
+
+[*.{clang-format,proto,json}]
+indent_size = 2

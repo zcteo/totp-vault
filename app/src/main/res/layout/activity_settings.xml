@@ -27,7 +27,7 @@
 
         <TextView
             style="@style/PageTitle"
-            android:text="@string/settings_title" />
+            android:text="@string/settings" />
     </LinearLayout>
 
     <ScrollView
@@ -186,7 +186,7 @@
 
                         <TextView
                             style="@style/EntryTitle"
-                            android:text="@string/settings_about_title" />
+                            android:text="@string/about" />
 
                         <TextView
                             style="@style/EntrySummary"

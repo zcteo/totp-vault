@@ -100,5 +100,3 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 - [AGENTS.md](AGENTS.md)：给后续 Agent 的约束（项目边界、包名/依赖、构建与提交流程、安全与隐私）
 - [docs/HANDOFF.md](docs/HANDOFF.md)：功能概览、架构与实现细节（TOTP/存储/验证/二维码/界面/代码结构）、维护注意与待验证项
-
-

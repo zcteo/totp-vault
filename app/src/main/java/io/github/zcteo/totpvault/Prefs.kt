@@ -26,4 +26,3 @@ object Prefs {
         prefs(context).edit().putBoolean(KEY_BLOCK_SCREENSHOTS, enabled).apply()
     }
 }
-

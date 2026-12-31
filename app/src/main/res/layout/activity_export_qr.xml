@@ -28,7 +28,7 @@
         <TextView
             android:id="@+id/page_title"
             style="@style/PageTitle"
-            android:text="@string/title_export_qr" />
+            android:text="@string/export" />
     </LinearLayout>
 
     <ScrollView

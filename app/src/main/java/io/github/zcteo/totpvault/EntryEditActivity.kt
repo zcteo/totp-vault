@@ -174,7 +174,7 @@ class EntryEditActivity : Activity() {
         val id = entryId ?: return
         AuthGate.authenticate(
             activity = this,
-            title = getString(R.string.auth_title),
+            title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
             onSuccess = {
                 startActivity(
@@ -228,9 +228,3 @@ class EntryEditActivity : Activity() {
         const val EXTRA_PREFILL_URI = "prefill_uri"
     }
 }
-
-
-
-
-
-

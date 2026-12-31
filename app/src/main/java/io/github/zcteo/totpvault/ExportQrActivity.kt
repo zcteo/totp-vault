@@ -66,7 +66,7 @@ class ExportQrActivity : Activity() {
         modeAll = intent.getStringExtra(EXTRA_MODE) == MODE_ALL
         index = savedInstanceState?.getInt(KEY_INDEX, 0) ?: 0
         bright = savedInstanceState?.getBoolean(KEY_BRIGHT, false) ?: false
-        titleView.setText(if (modeAll) R.string.title_export_all else R.string.title_export_qr)
+        titleView.setText(if (modeAll) R.string.export_qr else R.string.export)
         hintView.setText(if (modeAll) R.string.export_all_hint else R.string.export_hint)
         loadItems()
         if (items.isEmpty()) {

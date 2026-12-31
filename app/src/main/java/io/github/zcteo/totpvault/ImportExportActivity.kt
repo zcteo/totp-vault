@@ -50,7 +50,7 @@ class ImportExportActivity : Activity() {
         }
         AuthGate.authenticate(
             activity = this,
-            title = getString(R.string.auth_title),
+            title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
             onSuccess = {
                 startActivity(
@@ -75,7 +75,7 @@ class ImportExportActivity : Activity() {
         }
         AuthGate.authenticate(
             activity = this,
-            title = getString(R.string.auth_title),
+            title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
             onSuccess = { copyAllToClipboard(entries) },
             onCancel = { message -> showFailure(message) }
@@ -119,7 +119,7 @@ class ImportExportActivity : Activity() {
         }
         AuthGate.authenticate(
             activity = this,
-            title = getString(R.string.auth_title),
+            title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
             onSuccess = {
                 startActivity(Intent(this, ExportFileActivity::class.java))

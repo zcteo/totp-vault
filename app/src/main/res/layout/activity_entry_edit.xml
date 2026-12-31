@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/edit_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -63,22 +64,26 @@
 
                 <TextView
                     style="@style/FormLabel"
+                    android:labelFor="@+id/issuer_edit"
                     android:paddingTop="0dp"
                     android:text="@string/form_issuer_label" />
 
                 <EditText
                     android:id="@+id/issuer_edit"
                     style="@style/FormInput"
+                    android:importantForAutofill="no"
                     android:inputType="text"
                     android:singleLine="true" />
 
                 <TextView
                     style="@style/FormLabel"
+                    android:labelFor="@+id/account_edit"
                     android:text="@string/form_account_label" />
 
                 <EditText
                     android:id="@+id/account_edit"
                     style="@style/FormInput"
+                    android:importantForAutofill="no"
                     android:inputType="textEmailAddress"
                     android:singleLine="true" />
 
@@ -90,111 +95,117 @@
 
                     <TextView
                         style="@style/FormLabel"
+                        android:labelFor="@+id/secret_edit"
                         android:text="@string/form_secret_label" />
 
-                <EditText
-                    android:id="@+id/secret_edit"
-                    style="@style/FormInput"
-                    android:fontFamily="monospace"
-                    android:inputType="textNoSuggestions|textCapCharacters"
-                    android:singleLine="true" />
-
-                <LinearLayout
-                    android:id="@+id/advanced_toggle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="?android:attr/selectableItemBackground"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:minHeight="44dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        style="@style/DashboardText"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/advanced_settings"
-                        android:textColor="@color/primary"
-                        android:textSize="15sp" />
-
-                    <ImageView
-                        android:id="@+id/advanced_arrow"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:importantForAccessibility="no"
-                        android:rotation="90"
-                        android:src="@drawable/ic_chevron"
-                        android:tint="@color/muted" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/advanced_section"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <TextView
-                        style="@style/FormLabel"
-                        android:paddingTop="0dp"
-                        android:text="@string/form_algorithm_label" />
-
-                    <RadioGroup
-                        android:id="@+id/algorithm_group"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <RadioButton
-                            android:id="@+id/algorithm_sha1"
-                            style="@style/RadioOption"
-                            android:text="@string/algorithm_sha1" />
-
-                        <RadioButton
-                            android:id="@+id/algorithm_sha256"
-                            style="@style/RadioOption"
-                            android:text="@string/algorithm_sha256" />
-
-                        <RadioButton
-                            android:id="@+id/algorithm_sha512"
-                            style="@style/RadioOption"
-                            android:text="@string/algorithm_sha512" />
-                    </RadioGroup>
-
-                    <TextView
-                        style="@style/FormLabel"
-                        android:text="@string/form_digits_label" />
-
-                    <RadioGroup
-                        android:id="@+id/digits_group"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <RadioButton
-                            android:id="@+id/digits_6"
-                            style="@style/RadioOption"
-                            android:text="@string/digits_6" />
-
-                        <RadioButton
-                            android:id="@+id/digits_8"
-                            style="@style/RadioOption"
-                            android:text="@string/digits_8" />
-                    </RadioGroup>
-
-                    <TextView
-                        style="@style/FormLabel"
-                        android:text="@string/form_period_label" />
-
                     <EditText
-                        android:id="@+id/period_edit"
+                        android:id="@+id/secret_edit"
                         style="@style/FormInput"
-                        android:inputType="number"
+                        android:fontFamily="monospace"
+                        android:importantForAutofill="no"
+                        android:inputType="textNoSuggestions|textCapCharacters"
                         android:singleLine="true" />
-                </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/advanced_toggle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="?android:attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="44dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/DashboardText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/advanced_settings"
+                            android:textColor="@color/primary"
+                            android:textSize="15sp" />
+
+                        <ImageView
+                            android:id="@+id/advanced_arrow"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:importantForAccessibility="no"
+                            android:rotation="90"
+                            android:src="@drawable/ic_chevron"
+                            android:tint="@color/muted" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/advanced_section"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/FormLabel"
+                            android:paddingTop="0dp"
+                            android:text="@string/form_algorithm_label" />
+
+                        <RadioGroup
+                            android:id="@+id/algorithm_group"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            tools:ignore="HardcodedText">
+
+                            <RadioButton
+                                android:id="@+id/algorithm_sha1"
+                                style="@style/RadioOption"
+                                android:text="SHA1" />
+
+                            <RadioButton
+                                android:id="@+id/algorithm_sha256"
+                                style="@style/RadioOption"
+                                android:text="SHA256" />
+
+                            <RadioButton
+                                android:id="@+id/algorithm_sha512"
+                                style="@style/RadioOption"
+                                android:text="SHA512" />
+                        </RadioGroup>
+
+                        <TextView
+                            style="@style/FormLabel"
+                            android:text="@string/form_digits_label" />
+
+                        <RadioGroup
+                            android:id="@+id/digits_group"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            tools:ignore="HardcodedText">
+
+                            <RadioButton
+                                android:id="@+id/digits_6"
+                                style="@style/RadioOption"
+                                android:text="6" />
+
+                            <RadioButton
+                                android:id="@+id/digits_8"
+                                style="@style/RadioOption"
+                                android:text="8" />
+                        </RadioGroup>
+
+                        <TextView
+                            style="@style/FormLabel"
+                            android:labelFor="@+id/period_edit"
+                            android:text="@string/form_period_label" />
+
+                        <EditText
+                            android:id="@+id/period_edit"
+                            style="@style/FormInput"
+                            android:importantForAutofill="no"
+                            android:inputType="number"
+                            android:singleLine="true" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
@@ -203,7 +214,7 @@
                 style="@style/ButtonTonal"
                 android:layout_width="match_parent"
                 android:layout_marginTop="16dp"
-                android:text="@string/action_export_qr" />
+                android:text="@string/export" />
 
             <TextView
                 android:id="@+id/delete_button"
@@ -214,7 +225,3 @@
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
-
-
-
-

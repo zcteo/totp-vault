@@ -30,7 +30,7 @@ object ImportFlow {
             ConfirmDialog.show(
                 activity = activity,
                 message = activity.getString(R.string.text_import_partial_confirm, items.size, failed.size),
-                confirmText = activity.getString(R.string.action_import),
+                confirmText = activity.getString(R.string.import_),
                 cancelText = activity.getString(R.string.action_cancel),
                 neutralText = activity.getString(R.string.text_import_view_failed),
                 onNeutral = { showFailedLines(activity, failed) },
@@ -45,7 +45,7 @@ object ImportFlow {
         ConfirmDialog.show(
             activity = activity,
             message = activity.getString(R.string.text_import_batch_confirm, items.size),
-            confirmText = activity.getString(R.string.action_import),
+            confirmText = activity.getString(R.string.import_),
             cancelText = activity.getString(R.string.action_cancel),
             onConfirm = { importBatch(activity, items, onFinished) }
         )

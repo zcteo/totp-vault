@@ -535,7 +535,3 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         private const val MULTI_SUPPRESS_MS = 2000L
     }
 }
-
-
-
-

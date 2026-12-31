@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         authPromptShowing = true
         AuthGate.authenticate(
             activity = this,
-            title = getString(R.string.auth_title),
+            title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_open),
             onSuccess = {
                 authPromptShowing = false
@@ -590,21 +590,3 @@ class MainActivity : Activity() {
         private const val DRAG_SWAP_RATIO = 0.3f
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

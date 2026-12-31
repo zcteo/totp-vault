@@ -190,4 +190,3 @@ object OtpauthUri {
         return out.toString("UTF-8")
     }
 }
-

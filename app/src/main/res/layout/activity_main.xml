@@ -20,14 +20,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/title_main" />
+            android:text="@string/app_name" />
 
         <ImageView
             android:id="@+id/settings_button"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_settings"
+            android:contentDescription="@string/settings"
             android:padding="12dp"
             android:src="@drawable/ic_settings"
             android:tint="@color/text" />
@@ -292,13 +292,7 @@
             <TextView
                 android:id="@+id/lock_retry_button"
                 style="@style/ButtonFilled"
-                android:text="@string/action_retry_auth" />
+                android:text="@string/auth" />
         </LinearLayout>
     </FrameLayout>
 </LinearLayout>
-
-
-
-
-
-

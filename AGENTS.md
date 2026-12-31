@@ -105,4 +105,3 @@ adb shell am start -W -n io.github.zcteo.totpvault.debug/io.github.zcteo.totpvau
 2. 阅读 `docs/HANDOFF.md`（实现细节、待验证项以它为准）；
 3. 确认需求未超出第 2 节边界；
 4. 改动后统一单元测试 + 构建 + lint，并安装到手机；未明确要求时不做真机验证；是否提交以用户明确指令为准。
-

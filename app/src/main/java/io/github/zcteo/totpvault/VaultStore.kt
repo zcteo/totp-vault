@@ -190,4 +190,3 @@ object VaultStore {
         return list
     }
 }
-

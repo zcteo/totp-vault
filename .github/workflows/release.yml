@@ -127,4 +127,3 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" "${{ steps.asset.outputs.asset }}" \
             --title "${GITHUB_REF_NAME}" \
             --generate-notes
-
