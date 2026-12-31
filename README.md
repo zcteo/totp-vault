@@ -46,6 +46,7 @@
 - 需在 GitHub 仓库的 Actions secrets 中配置：`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；
 - 发布产物：GitHub Release 上的 `totpvault-<versionName>.apk`（已用 release keystore 签名）。
 - 可选同步 Gitee 发行版：在 Gitee 建好仓库（不需要放源码，但至少要有一次提交，例如初始化 README），在 GitHub 仓库 Actions secrets 中配置 `GITEE_ACCESS_TOKEN`（Gitee 私人令牌，需 `projects` 权限）和 `GITEE_REPO_URL`（Gitee 仓库完整链接，如 `https://gitee.com/zcteo/totp-vault`）；工作流会在 GitHub Release 之后创建同 tag 的 Gitee 发行版（已存在同 tag 发行版则先删除再重新创建；tag 打在 Gitee 仓库默认分支最新提交上）、上传同一个 `totpvault-<versionName>.apk` 附件，并更新 Gitee 仓库 README（写入最新版 APK 直链）；未配置时跳过同步。
+- 手动同步：Actions 里选择 `Sync Gitee Release` → Run workflow（`tag` 可留空，默认取 GitHub 最新 Release），会下载该 Release 的 APK 重新同步 Gitee 发行版与 README（已存在同 tag 则先删再建）；通过 `workflow_dispatch` 触发，使用 master 上最新的工作流，适合同步失败或改流程后重跑。
 
 ## 构建
 
