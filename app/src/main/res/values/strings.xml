@@ -103,6 +103,9 @@
     <string name="import_file_row_summary">选择本应用导出的文件</string>
     <string name="settings_about_summary">导出验证说明、数据安全说明</string>
     <string name="about_version">版本 %1$s</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_check_update_summary">用默认浏览器打开 GitHub Releases 查看最新版本</string>
+    <string name="about_open_browser_failed">无法打开浏览器</string>
     <string name="settings_auth_on_open_title">打开应用时验证身份</string>
     <string name="settings_auth_on_open_summary">开启后，冷启动或离开应用超过 60 秒再回来时需要验证锁屏密码或生物识别</string>
     <string name="settings_theme_title">主题</string>

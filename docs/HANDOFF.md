@@ -10,7 +10,7 @@
   - 编辑：已有条目只显示名称/账户（`advanced_fields` 隐藏），可导出二维码（需验证）、删除；保存 toast「已保存」、删除 toast「已删除」；无输入框 hint、无底部说明文案；
   - 排序：长按条目直接拖动 → `startDragAndDrop`，越过目标 30%（`DRAG_SWAP_RATIO=0.3`）换位，`while` 连跨，160ms 换位动画；长按拖起后原位立即显示虚线占位卡（`bg_card_placeholder`），拖影用拖动开始前的正常卡片位图（自定义 `DragShadowBuilder`，拖影不会变成占位样式），松手 `ACTION_DROP` 立即恢复 + 后台线程保存顺序（`VaultStore.reorder`）；
   - 导出：设置 →「导入导出」二级页 → 三个导出入口：「二维码导出」验证后逐条（「下一个」/「完成」），每页「复制文本」复制当前条目明文 otpauth，点击二维码切换最高亮度、再点还原；「导出到剪贴板」验证后复制全部条目明文（每行一个）；「导出到文件」验证后在单页输入两次密码（或勾选「明文导出（不推荐）」禁用密码框），通过 SAF 选择位置写入文件，文件可选密码加密；截屏由全局「禁止截屏」开关控制；
-  - 设置：第一项「主题」入口（副标题显示当前选择）→ 弹窗 `ThemeDialog`（跟随系统 / 浅色模式 / 深色模式，默认跟随系统）；开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）；行「导入导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
+  - 设置：第一项「主题」入口（副标题显示当前选择）→ 弹窗 `ThemeDialog`（跟随系统 / 浅色模式 / 深色模式，默认跟随系统）；开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）；行「导入导出」「关于」（`AboutActivity`：版本 + 「检查更新」（系统默认浏览器打开 GitHub Releases 页面，应用不联网）+ 导出验证/数据安全说明）；
   - 打开主页验证：冷启动或退到后台 > 60 秒回前台时验证（`TotpApp` 前景/背景计数 + `AuthGate.requiresAuth`）；
   - AndroidKeyStore 主 key（StrongBox 优先）+ AES-256-GCM 存储（`vault.bin`，JSON 结构 id/issuer/account/secret/algorithm/digits/period）；
   - 桌面图标：白底 + 锁形主体图标（顶弧 + 心形锁形 + 渐变圆叠层）；无 monochrome 层（`ic_launcher_foreground.xml` 已删）；
@@ -95,7 +95,7 @@
 - **主题弹窗 `ThemeDialog`**（`dialog_theme.xml` + `Theme.TotpVault.Dialog`）：标题「主题」+ `RadioGroup`「跟随系统」「浅色模式」「深色模式」+「取消」；打开时按 `Prefs.themeMode` 回显选中项，点击选项立即保存 `Prefs.theme_mode`、关闭弹窗并调 `ThemeController.apply(activity)`（由系统重建 Activity 应用新主题；点已选项仅关闭）。
 - **`ImportExportActivity`**：设置里的「导入导出」二级页；导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」。二维码导出启动 `ExportQrActivity`（`MODE_ALL`），导出到剪贴板复制全部明文，导出到文件启动 `ExportFileActivity`，三者均先 `AuthGate` 验证；从文件导入使用 `ACTION_OPEN_DOCUMENT`，读取上限 10 MiB，解析 `ExportFileCodec`，加密文件弹 `PasswordDialog`，解密后交给 `ImportFlow`；`onActivityResult` 同时处理 `REQ_OPEN_FILE` 和 `AuthGate.onActivityResult`。
 - **`ExportFileActivity`**：单页导出到文件；默认密码加密，支持「明文导出（不推荐）」复选框；密码校验用 `PasswordRules`；`ACTION_CREATE_DOCUMENT` 选择位置后后台写文件；后台加密/写入期间禁用按钮，成功后清空密码并 `finish()`；密码字段 `saveEnabled=false`，不进入实例状态；从 SAF 返回后处理 `skipAuthCheckOnce`，取消时重新受 `AuthGate.isVerified()` 约束。
-- **`AboutActivity`**：应用图标（`ic_launcher`）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
+- **`AboutActivity`**：应用图标（`ic_launcher`）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+ 入口行「检查更新」（副标题「用默认浏览器打开 GitHub Releases 查看最新版本」）→ `https://github.com/zcteo/totp-vault/releases`；先探测默认浏览器（用 `http://example.com` 的 `resolveActivity` / `queryIntentActivities`，manifest 用 `<queries>` 声明 http VIEW 查询）并用 `setPackage` 显式指定浏览器打开，避免 github.com 链接被 GitHub App 的 App Link 拦截；探测不到时回退系统默认处理，无浏览器 toast「无法打开浏览器」。应用本身不联网、不加 `INTERNET` 权限。+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
 - **确认弹窗 `ConfirmDialog`**（`dialog_confirm.xml` + `Theme.TotpVault.Dialog`）：应用风格白卡弹窗（文案 + 可选中性文字按钮 `dialog_neutral` +「取消」+ 确认按钮；`destructive=true` 时用 `bg_button_danger` 红色），点外部/返回可取消；用于文本导入的批量确认/部分解析失败确认（「总共检测到 N 个账号，是否导入」/「总共检测到 N 个账号，M 行解析失败，是否导入」+「查看解析失败的文本」，确认按钮「导入」）和删除确认（「删除后无法恢复，确定要删除吗？」，确认按钮红色「删除」）。
 - **文本弹窗 `TextDialog`**（`dialog_text.xml` + `Theme.TotpVault.Dialog`）：应用风格白卡弹窗，可选中/可滚动文本 +「关闭」；用于查看解析失败的文本。
 - **`ScanActivity`**：黑色预览 + 居中取景框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；进入页面无相机权限时自动 `requestPermissions` 弹系统权限请求，被拒绝后才显示浅色引导页（圆底锁图标 + 「相机权限已被拒绝」；可再询问时按钮「授予相机权限」，永久拒绝时按钮「前往设置」）；`permissionDenied` / `permanentlyDenied` 随 `onSaveInstanceState` 保存；检测到多个 otpauth 码时冻结画面并显示 `QrOverlayView` 选择遮罩（变暗 + 二维码中心圆形箭头 + 顶部「取消」+ 底部提示），点箭头跳 `EntryEditActivity` 确认。
@@ -112,7 +112,7 @@
 | `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制当前 otpauth 文本；不再自动复制全部文本） |
 | `SettingsActivity.kt` | 主题入口、两个开关（打开验证/禁止截屏）、导入导出入口、关于入口 |
 | `ThemeDialog.kt` | 主题选择弹窗（跟随系统 / 浅色模式 / 深色模式单选，立即生效） |
-| `AboutActivity.kt` | 应用名/版本、导出验证说明、数据安全说明 |
+| `AboutActivity.kt` | 应用名/版本、检查更新浏览器跳转、导出验证说明、数据安全说明 |
 | `ImportExportActivity.kt` | 导入导出二级页（二维码/剪贴板/文件导出、从文件导入） |
 | `ExportFileActivity.kt` | 导出到文件单页（双密码框、明文导出复选框、SAF 写入） |
 | `ExportFileCodec.kt` | 文件 JSON 编解码、PBKDF2、AES-256-GCM、版本与字段校验 |
@@ -181,4 +181,5 @@
   20. 导出到文件（明文）：勾选「明文导出（不推荐）」后两个密码框清空且不可输入，安全提醒此时才出现，按钮变为「导出明文文件」；取消勾选后密码框恢复空白可输入；明文文件可被「从文件导入」直接读取，不需要密码。
   21. 密码校验：空格、Tab、换行、中文、全角符号、emoji、不可见字符被拒绝；长度不足 8 位、两次输入不一致被拒绝；提示忘记密码无法恢复。
   22. 从文件导入：明文文件直接进入导入确认；加密文件弹密码框；单条跳确认添加，多条弹确认框后批量导入（重复跳过、只追加不覆盖）；解析失败行可查看；超过 10 MiB 提示文件过大；取消文件选择器不产生文件/导入。
-  23. 暗色模式：设置第一个入口「主题」（副标题显示当前选择）弹出主题弹窗，选择「跟随系统 / 浅色模式 / 深色模式」立即生效（Activity 重建），设置页副标题同步更新；点击「取消」不改主题；跟随系统时切换系统深色开关，应用跟随；冷启动与重启进程后保持选择；各页面（主页列表/空态/锁定页/FAB 菜单/编辑页/文本导入/导出二维码/导入导出/导出文件/关于/设置/各类弹窗）在深色模式下文字与卡片可读、无白块；二维码扫描页保持黑底白字且二维码可识别。
+  23. 暗色模式：设置第一个入口「主题」（副标题显示当前选择）弹出主题弹窗，选择「跟随系统 / 浅色模式 / 深色模式」立即生效（Activity 重建），设置页副标题同步更新；点击「取消」不改主题；
+  24. 关于页：「检查更新」用默认浏览器打开 GitHub Releases 页面（不被 GitHub App Link 拦截、不弹 GitHub 应用确认）；应用不申请 `INTERNET` 权限；无浏览器时提示「无法打开浏览器」。跟随系统时切换系统深色开关，应用跟随；冷启动与重启进程后保持选择；各页面（主页列表/空态/锁定页/FAB 菜单/编辑页/文本导入/导出二维码/导入导出/导出文件/关于/设置/各类弹窗）在深色模式下文字与卡片可读、无白块；二维码扫描页保持黑底白字且二维码可识别。
