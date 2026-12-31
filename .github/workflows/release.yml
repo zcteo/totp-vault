@@ -127,3 +127,197 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" "${{ steps.asset.outputs.asset }}" \
             --title "${GITHUB_REF_NAME}" \
             --generate-notes
+
+      - name: Sync Gitee Release
+        env:
+          GITEE_ACCESS_TOKEN: ${{ secrets.GITEE_ACCESS_TOKEN }}
+          GITEE_REPO_URL: ${{ secrets.GITEE_REPO_URL }}
+          ASSET: ${{ steps.asset.outputs.asset }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GITEE_ACCESS_TOKEN:-}" && -z "${GITEE_REPO_URL:-}" ]]; then
+            echo "::warning::未配置 secrets.GITEE_ACCESS_TOKEN / secrets.GITEE_REPO_URL，跳过 Gitee 发行版同步"
+            exit 0
+          fi
+          if [[ -z "${GITEE_ACCESS_TOKEN:-}" || -z "${GITEE_REPO_URL:-}" ]]; then
+            echo "::error::Gitee 同步需要同时配置 secrets.GITEE_ACCESS_TOKEN 和 secrets.GITEE_REPO_URL"
+            exit 1
+          fi
+
+          repo_url="${GITEE_REPO_URL%/}"
+          repo_url="${repo_url%.git}"
+          if [[ "$repo_url" != "https://gitee.com/"* ]]; then
+            echo "::error::GITEE_REPO_URL 需填写 Gitee 仓库完整链接（如 https://gitee.com/zcteo/totp-vault），当前为：${GITEE_REPO_URL}"
+            exit 1
+          fi
+          owner_repo="${repo_url#https://gitee.com/}"
+          if [[ ! "$owner_repo" =~ ^[^/]+/[^/]+$ ]]; then
+            echo "::error::无法从 GITEE_REPO_URL 解析 owner/repo：${GITEE_REPO_URL}"
+            exit 1
+          fi
+
+          api="https://gitee.com/api/v5/repos/${owner_repo}"
+          tag="${GITHUB_REF_NAME}"
+          asset_name="$(basename "$ASSET")"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+
+          # token 写入临时文件，避免出现在命令行参数中
+          printf '%s' "$GITEE_ACCESS_TOKEN" > "$work/token"
+          chmod 600 "$work/token"
+
+          # 发行版正文：说明 + 对应的 GitHub 发行版链接
+          body="$work/body.md"
+          cat > "$body" <<EOF
+          本发行版由 GitHub Actions 自动构建并同步，源码与完整更新说明见 GitHub 发行版：
+          https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}
+          EOF
+
+          # Gitee 仓库不放源码：tag 打在 Gitee 仓库默认分支的最新 commit 上
+          default_branch="master"
+          curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 -G \
+            -o "$work/repo.json" -w '%{http_code}' \
+            --data-urlencode "access_token@$work/token" \
+            "${api}" > "$work/repo_http.txt" || true
+          if [[ "$(cat "$work/repo_http.txt")" == "200" ]]; then
+            branch="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("default_branch") or "")' "$work/repo.json")"
+            if [[ -n "$branch" ]]; then
+              default_branch="$branch"
+            fi
+          fi
+
+          release_id=""
+          code="$(curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 -G \
+            -o "$work/release_get.json" -w '%{http_code}' \
+            --data-urlencode "access_token@$work/token" \
+            "${api}/releases/tags/${tag}")"
+          if [[ "$code" == "200" ]]; then
+            old_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$work/release_get.json")"
+            echo "Gitee 发行版 ${tag} 已存在（id=${old_id}），删除后重新创建"
+            del_code="$(curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 \
+              -o "$work/release_delete.json" -w '%{http_code}' \
+              -X DELETE -G \
+              --data-urlencode "access_token@$work/token" \
+              "${api}/releases/${old_id}")"
+            if [[ "$del_code" != "204" && "$del_code" != "200" ]]; then
+              echo "::error::删除 Gitee 旧发行版失败（HTTP ${del_code}）：$(cat "$work/release_delete.json")"
+              exit 1
+            fi
+          fi
+
+          python3 - "$work/release.json" "$body" "$tag" "$default_branch" <<'PY'
+          import json, os, sys
+          payload = {
+              "access_token": os.environ["GITEE_ACCESS_TOKEN"],
+              "tag_name": sys.argv[3],
+              "name": sys.argv[3],
+              "body": open(sys.argv[2], encoding="utf-8").read(),
+              "target_commitish": sys.argv[4],
+              "prerelease": False,
+          }
+          with open(sys.argv[1], "w", encoding="utf-8") as f:
+              json.dump(payload, f)
+          PY
+          chmod 600 "$work/release.json"
+          code="$(curl -sS --connect-timeout 15 -o "$work/release_create.json" -w '%{http_code}' \
+            -X POST "${api}/releases" \
+            -H 'Content-Type: application/json' \
+            --data-binary "@$work/release.json")"
+          if [[ "$code" != "201" && "$code" != "200" ]]; then
+            echo "::error::创建 Gitee 发行版失败（HTTP ${code}）：$(cat "$work/release_create.json")"
+            echo "::error::请确认 Gitee 仓库 ${owner_repo} 存在且至少有一次提交（如初始化 README），令牌具备 projects 权限"
+            exit 1
+          fi
+          release_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$work/release_create.json")"
+          echo "已创建 Gitee 发行版 ${tag}（tag 指向 ${default_branch} 最新提交，id=${release_id}）"
+
+          # 删除同名旧附件，便于工作流重跑
+          curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 -o "$work/attach_list.json" -G \
+            --data-urlencode "access_token@$work/token" \
+            --data-urlencode "per_page=100" \
+            "${api}/releases/${release_id}/attach_files"
+          python3 - "$work/attach_list.json" "$asset_name" > "$work/old_ids" <<'PY'
+          import json, sys
+          try:
+              files = json.load(open(sys.argv[1]))
+          except Exception:
+              files = []
+          if isinstance(files, list):
+              for f in files:
+                  if f.get("name") == sys.argv[2]:
+                      print(f.get("id"))
+          PY
+          while IFS= read -r old_id; do
+            [[ -z "$old_id" ]] && continue
+            curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 -o /dev/null -X DELETE -G \
+              --data-urlencode "access_token@$work/token" \
+              "${api}/releases/${release_id}/attach_files/${old_id}"
+            echo "已删除 Gitee 旧附件（id=${old_id}）"
+          done < "$work/old_ids"
+
+          code="$(curl -sS --connect-timeout 15 -o "$work/attach_create.json" -w '%{http_code}' \
+            -X POST "${api}/releases/${release_id}/attach_files" \
+            -F "access_token=<$work/token" \
+            -F "file=@${ASSET}")"
+          if [[ "$code" != "201" && "$code" != "200" ]]; then
+            echo "::error::上传 Gitee 发行版附件失败（HTTP ${code}）：$(cat "$work/attach_create.json")"
+            exit 1
+          fi
+          echo "已上传 Gitee 发行版附件：${asset_name}"
+
+          # 更新 Gitee 仓库 README：补最新版 APK 直链
+          download_url="https://gitee.com/${owner_repo}/releases/download/${tag}/${asset_name}"
+          releases_url="https://gitee.com/${owner_repo}/releases"
+          readme="$work/readme.md"
+          cat > "$readme" <<EOF
+          # 身份验证器（totp-vault）
+
+          本仓库仅用于发布 APK 发行版，不放源码。
+
+          源码与更新说明请访问 GitHub 仓库：https://github.com/${GITHUB_REPOSITORY}
+
+          最新版 APK（${tag}）：
+          [${asset_name}](${download_url})
+
+          历史版本：[全部发行版](${releases_url})
+          EOF
+
+          code="$(curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 -G \
+            -o "$work/readme_get.json" -w '%{http_code}' \
+            --data-urlencode "access_token@$work/token" \
+            "${api}/contents/README.md")"
+          readme_sha=""
+          if [[ "$code" == "200" ]]; then
+            readme_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("sha") or "")' "$work/readme_get.json")"
+          fi
+
+          python3 - "$work/readme.json" "$readme" "$default_branch" "$readme_sha" <<'PY'
+          import base64, json, os, sys
+          payload = {
+              "access_token": os.environ["GITEE_ACCESS_TOKEN"],
+              "content": base64.b64encode(open(sys.argv[2], "rb").read()).decode(),
+              "message": "更新 README：补充最新版 APK 直链",
+              "branch": sys.argv[3],
+          }
+          if sys.argv[4]:
+              payload["sha"] = sys.argv[4]
+          with open(sys.argv[1], "w", encoding="utf-8") as f:
+              json.dump(payload, f)
+          PY
+          chmod 600 "$work/readme.json"
+
+          if [[ -n "$readme_sha" ]]; then
+            readme_method="PUT"
+          else
+            readme_method="POST"
+          fi
+          code="$(curl -sS --retry 3 --retry-delay 2 --connect-timeout 15 \
+            -o "$work/readme_resp.json" -w '%{http_code}' \
+            -X "$readme_method" "${api}/contents/README.md" \
+            -H 'Content-Type: application/json' \
+            --data-binary "@$work/readme.json")"
+          if [[ "$code" != "200" && "$code" != "201" ]]; then
+            echo "::error::更新 Gitee README 失败（HTTP ${code}）：$(cat "$work/readme_resp.json")"
+            exit 1
+          fi
+          echo "已更新 Gitee README：${download_url}"

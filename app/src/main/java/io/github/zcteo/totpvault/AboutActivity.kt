@@ -25,7 +25,11 @@ class AboutActivity : Activity() {
         findViewById<TextView>(R.id.about_version).text =
             getString(R.string.about_version, packageVersion())
         findViewById<View>(R.id.check_update_row).setOnClickListener {
-            openInBrowser(URL_RELEASES)
+            UpdateSourceDialog.show(
+                this,
+                onGitHub = { openInBrowser(URL_GITHUB_RELEASES) },
+                onGitee = { openInBrowser(URL_GITEE_REPO) }
+            )
         }
     }
 
@@ -73,6 +77,7 @@ class AboutActivity : Activity() {
     }
 
     companion object {
-        private const val URL_RELEASES = "https://github.com/zcteo/totp-vault/releases"
+        private const val URL_GITHUB_RELEASES = "https://github.com/zcteo/totp-vault/releases"
+        private const val URL_GITEE_REPO = "https://gitee.com/zcteo/totp-vault"
     }
 }

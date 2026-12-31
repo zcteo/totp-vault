@@ -10,7 +10,7 @@
 - 「打开应用时验证身份」为可选项（默认关闭）：开启后冷启动、或退到后台超过 60 秒再回来，需要先验证锁屏密码或生物识别；
 - 「禁止截屏」开关（默认开）：开启时全 App 禁止截屏与最近任务预览，可在设置里关闭；
 - 主加密 key 生成并保存在 AndroidKeyStore（设备支持时优先 StrongBox 安全芯片），条目数据以 AES-256-GCM 加密后写入应用私有目录；
-- 设置页含「关于」：版本号、导出验证说明、数据安全说明。
+- 设置页含「关于」：版本号、检查更新（弹窗选择 GitHub 发行版页 / Gitee 仓库首页）、导出验证说明、数据安全说明。
 
 ## 安全设计
 
@@ -37,7 +37,7 @@
 3. 主页点击验证码 → 复制验证码（toast「已复制验证码」）；点击卡片 → 编辑页（只可改名称、账户，「导出」需验证身份，「删除」不需验证）；
 4. 拖动排序：长按列表条目直接开始拖动（原位变占位卡）→ 拖到目标位置松手即保存顺序；
 5. 导出：顶栏「设置」→「全部导出」→ 验证身份 → 从第 1 条开始显示二维码，扫完点「下一个」，最后一项显示「完成」；
-6. 设置中可开关「打开应用时验证身份」（需设备已设置锁屏密码）和「禁止截屏」；「关于」查看版本与说明。
+6. 设置中可开关「打开应用时验证身份」（需设备已设置锁屏密码）和「禁止截屏」；「关于」查看版本与说明（「检查更新」可选 GitHub 发行版页 / Gitee 仓库首页）。
 
 ## 发布
 
@@ -45,6 +45,7 @@
 - 去掉 `v` 后的版本号必须与 `app/build.gradle.kts` 中的 `baseVersionName` 一致，否则工作流直接失败，不会发布；
 - 需在 GitHub 仓库的 Actions secrets 中配置：`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；
 - 发布产物：GitHub Release 上的 `totpvault-<versionName>.apk`（已用 release keystore 签名）。
+- 可选同步 Gitee 发行版：在 Gitee 建好仓库（不需要放源码，但至少要有一次提交，例如初始化 README），在 GitHub 仓库 Actions secrets 中配置 `GITEE_ACCESS_TOKEN`（Gitee 私人令牌，需 `projects` 权限）和 `GITEE_REPO_URL`（Gitee 仓库完整链接，如 `https://gitee.com/zcteo/totp-vault`）；工作流会在 GitHub Release 之后创建同 tag 的 Gitee 发行版（已存在同 tag 发行版则先删除再重新创建；tag 打在 Gitee 仓库默认分支最新提交上）、上传同一个 `totpvault-<versionName>.apk` 附件，并更新 Gitee 仓库 README（写入最新版 APK 直链）；未配置时跳过同步。
 
 ## 构建
 

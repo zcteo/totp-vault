@@ -91,7 +91,7 @@ adb shell am start -W -n io.github.zcteo.totpvault.debug/io.github.zcteo.totpvau
 
 - debug 固定使用仓库内 `keystore/totp-vault-debug.jks`（不得用于正式发布）；release 签名材料不提交。
 - release 签名由环境变量 `RELEASE_KEYSTORE_PATH`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD` 提供；未设置时保持 unsigned。
-- `.github/workflows/release.yml`：push `vX.Y.Z` tag 触发，去掉 `v` 后必须等于 `app/build.gradle.kts` 的 `baseVersionName`；执行 `:app:lintRelease :app:assembleRelease`，用 `RELEASE_KEYSTORE_BASE64` 等 Secrets 签名，发布 `totpvault-<versionName>.apk`。
+- `.github/workflows/release.yml`：push `vX.Y.Z` tag 触发，去掉 `v` 后必须等于 `app/build.gradle.kts` 的 `baseVersionName`；执行 `:app:lintRelease :app:assembleRelease`，用 `RELEASE_KEYSTORE_BASE64` 等 Secrets 签名，发布 `totpvault-<versionName>.apk`。配置 `GITEE_ACCESS_TOKEN` 与 `GITEE_REPO_URL`（Gitee 仓库完整链接，必填）后同步创建 Gitee 发行版（同 tag 发行版已存在则先删除再重建；tag 打在 Gitee 仓库默认分支最新提交上）、上传同一 APK，并更新 Gitee 仓库 README 写入最新版 APK 直链。
 
 ## 6. 安全与隐私
 
