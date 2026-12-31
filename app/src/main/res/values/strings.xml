@@ -9,9 +9,6 @@
     <string name="action_delete">删除</string>
     <string name="action_save">保存</string>
     <string name="action_settings">设置</string>
-    <string name="action_sort">排序</string>
-    <string name="sort_saved">排序已保存</string>
-    <string name="sort_banner_text">排序模式：拖动条目调整顺序</string>
     <string name="action_export_qr">导出</string>
     <string name="action_copy_text">复制文本</string>
     <string name="action_open_settings">前往设置</string>

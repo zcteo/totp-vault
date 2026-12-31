@@ -8,7 +8,7 @@
   - 添加：扫码（Camera2 + ZXing core，识别后跳「确认添加」页保存）、从图片选择（`ACTION_GET_CONTENT` + `QrCodec.decodeBitmap`，直接保存并 toast「已添加：…」）、剪贴板导入（读取剪贴板中的 `otpauth://` 链接，校验后跳「确认添加」页）、手动输入（名称/账户/密钥 + 「高级设置」折叠：算法/位数/周期）；
   - 主页：白卡（无阴影）三行布局——第一行名称（18sp）、第二行账户、第三行验证码（`roboto-flex` 700、34sp、`#1565C0`、6/8 位分别固定 130/170dp 宽）+ `CountdownRingView`（24dp、细环、中心数字、顺时针收、间距 12dp）+ 右侧 chevron；点击验证码复制（toast「已复制验证码」）；点击卡片进编辑；
   - 编辑：已有条目只显示名称/账户（`advanced_fields` 隐藏），可导出二维码（需验证）、删除；保存 toast「已保存」、删除 toast「已删除」；无输入框 hint、无底部说明文案；
-  - 排序：顶栏 `ic_sort` 进入排序模式 → 顶部 `sort_banner`（「排序模式：拖动条目调整顺序」+「完成」）→ 按下超 touchSlop 即拖动（`startDragAndDrop`），越过目标 30%（`DRAG_SWAP_RATIO=0.3`）换位，`while` 连跨，160ms 换位动画，被拖位置显示虚线占位卡（`bg_card_placeholder`），松手 `ACTION_DROP` 立即恢复 + 后台线程保存顺序（`VaultStore.reorder`）；
+  - 排序：长按条目直接拖动 → `startDragAndDrop`，越过目标 30%（`DRAG_SWAP_RATIO=0.3`）换位，`while` 连跨，160ms 换位动画；长按拖起后原位立即显示虚线占位卡（`bg_card_placeholder`），拖影用拖动开始前的正常卡片位图（自定义 `DragShadowBuilder`，拖影不会变成占位样式），松手 `ACTION_DROP` 立即恢复 + 后台线程保存顺序（`VaultStore.reorder`）；
   - 导出：设置 →「全部导出」→ 验证后逐条（「下一个」/「完成」）；二维码下方「复制文本」按钮复制当前条目的 otpauth 文本；点击二维码切换最高亮度、再点还原；截屏由全局「禁止截屏」开关控制；
   - 设置：开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）+ 行「全部导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
   - 打开主页验证：冷启动或退到后台 > 60 秒回前台时验证（`TotpApp` 前景/背景计数 + `AuthGate.requiresAuth`）；
@@ -57,13 +57,13 @@
 
 - 配色（`values/colors.xml`）：背景 `#F2F5FA`、卡片白 `#FFFFFF`、主色 `#4285F4`、`primary_container #D3E3FD`、验证码蓝 `code_blue #1565C0`、文字 `#1F1F1F`、次要 `#5F6368`、ripple `#1F4285F4`、错误 `#B3261E`、`ring_track #DCE3EC`、输入框 `#EEF2F9`、分割线 `#E5E8EF`。
 - **主页 `MainActivity`**：
-  - toolbar：左侧标题「身份验证器」，右侧两个 48dp 圆形图标按钮——排序（`ic_sort`）与设置（`ic_settings`），均为黑色 tint（`@color/text`）。没有导出图标（导出入口在设置）。
+  - toolbar：左侧标题「身份验证器」，右侧是设置按钮（`ic_settings`，48dp 圆形图标按钮，黑色 tint `@color/text`）；没有导出图标（导出入口在设置）。
   - 列表 `ListView`（`BaseAdapter`）item：白色圆角 16dp 卡片（无阴影），右侧 24dp 灰色 `ic_chevron` 表示可点进二级页；第一行 = 名称（18sp `sans-serif-medium`，`match_parent` 单行省略）；第二行 = 账户（14sp `#5F6368`，单行省略）；第三行 = 验证码 `TextView`（`CodeText`：`fontFamily=roboto-flex` + `textStyle=bold` + `textFontWeight=700`，34sp，`code_blue`，`layout_width` 在 `bindCode` 中按位数固定：6 位 130dp / 8 位 170dp → 圆环横向偏移固定，不受字体影响）+ `CountdownRingView`（24dp，`layout_marginStart=12dp`）：细环（stroke=直径×9%，轨道 `ring_track`、进度 `primary`、剩余 ≤20% 变 `failure`），环中心显示剩余秒数（`size*0.42`），**顺时针收**（`drawArc(-90+(360-sweep), sweep)`）。
-  - 点击**验证码** → 复制当前验证码到剪贴板 + toast「已复制验证码」；点击卡片其它区域 → `EntryEditActivity`（点击挂在 `entry_card` 的 `OnClickListener` 上，不用 `ListView.setOnItemClickListener`）；`ListView` 的 `listSelector` 设为透明，按压/长按的涟漪由卡片 `bg_card_clickable`（圆角 ripple）承担，不出现矩形阴影；排序模式下卡片与验证码设 `isClickable=false`，避免子视图消费 DOWN 让 `handleSortTouch` 收不到触摸。
+  - 点击**验证码** → 复制当前验证码到剪贴板 + toast「已复制验证码」；点击卡片其它区域 → `EntryEditActivity`（点击挂在 `entry_card` 的 `OnClickListener` 上，不用 `ListView.setOnItemClickListener`）；`ListView` 的 `listSelector` 设为透明，按压/长按的涟漪由卡片 `bg_card_clickable`（圆角 ripple）承担，不出现矩形阴影；长按卡片/验证码直接开始拖动排序（`OnLongClickListener` 调 `startEntryDrag` 并返回 true，不触发点击）。
   - 每 250ms 刷新可见子项的码与倒计时（`refreshCountdowns → bindCode`）。
   - 右下角 56dp FAB（`ic_add`，`alpha=0.85`）→ 展开式 FAB 菜单（参考 Aegis `FabMenuHelper`）：全屏遮罩 `fab_menu_scrim`（alpha 0→0.5）+ FAB 上方 `fab_menu_container`（`layout_marginBottom=88dp`）竖排四个白色胶囊按钮（`bg_fab_menu_item.xml`，圆角 28dp、elevation 6dp）：「扫描二维码」(`ic_qr_code`)、「选择图片」(`ic_photo`)、「剪贴板导入」(`ic_clipboard`)、「手动输入」(`ic_edit`)；FAB 旋转 45° 成 ×；菜单项从下往上 50ms 步进、0.4→1 缩放 + `OvershootInterpolator(1.2f)` 弹入，关闭反向（`ANIMATION_DURATION=300L`）；再点 FAB / 遮罩 / 返回键关闭（API 33+ `OnBackInvokedCallback`，`onBackPressed` 兼容）；`onPause`、锁定页出现时自动关闭。
   - 空态：浅蓝圆底二维码图标（`ic_qr_code`）+ 「还没有账户」+ 说明（无按钮）；`empty_view` 用 `paddingBottom=240dp`（其它方向 32dp）补偿上方 toolbar 高度并略高于整屏中心，使空态视觉居中；ListView 底部 padding 96dp 避让 FAB。
-  - **排序模式**（长按不再触发拖动）：点排序图标进入/退出（`toggleSortMode`）→ toolbar 下方显示 `sort_banner`（浅蓝圆角条「排序模式：拖动条目调整顺序」+「完成」按钮），图标本身不变色；退出时保存顺序（后台线程）+ toast「排序已保存」。排序模式下 `listView.setOnTouchListener → handleSortTouch` 消费触摸（不触发点击/复制/滚动），按下后移动超过 touchSlop 即 `startEntryDrag`（`View.startDragAndDrop`，`DragShadowBuilder`）；`handleEntryDrag`：`ACTION_DRAG_LOCATION` 中越过目标条目 30%（`DRAG_SWAP_RATIO=0.3f`；向上拖为 70%）就交换，`while` 循环支持快速跨多行，边缘 56dp 内 `scrollListBy` 自动滚动；`moveEntry` 交换数据 + `bindEntryView` 两个可见 child + 160ms `translationY` 换位动画（`MOVE_ANIM_MS`）；`bindEntryView` 中 `sortMode && position == dragPosition` 时把卡片换成占位样式（`bg_card_placeholder`：`#EEF2F9` 底 + 虚线的圆角 16dp，内容与箭头 `INVISIBLE`，用 `view.tag=TAG_PLACEHOLDER` 只在状态变化时切换背景）；`ACTION_DROP`（松手瞬间）调 `finishEntryDrag()` 立即重绑可见 child 恢复占位（不再 `notifyDataSetChanged`），`ACTION_DRAG_ENDED` 兜底幂等调用；`saveEntryOrder()` 在 `Thread` 中调 `VaultStore.reorder`（加密+fsync 不阻塞主线程）。
+  - **排序（长按拖动）**：长按列表项（卡片或验证码）→ `OnLongClickListener` 调 `startEntryDrag`（先用 `renderCardBitmap` 抓正常卡片位图 + 自定义 `DragShadow` 做拖影，再 `View.startDragAndDrop`）直接开始拖动；`handleEntryDrag`：`ACTION_DRAG_LOCATION` 中越过目标条目 30%（`DRAG_SWAP_RATIO=0.3f`；向上拖为 70%）就交换，`while` 循环支持快速跨多行，边缘 56dp 内 `scrollListBy` 自动滚动；`moveEntry` 交换数据 + `bindEntryView` 两个可见 child + 160ms `translationY` 换位动画（`MOVE_ANIM_MS`）；`bindEntryView` 中 `position == dragPosition` 时把卡片换成占位样式（`bg_card_placeholder`：`#EEF2F9` 底 + 虚线的圆角 16dp，内容与箭头 `INVISIBLE`，用 `view.tag=TAG_PLACEHOLDER` 只在状态变化时切换背景）；`startEntryDrag` 在 `startDragAndDrop` 之后立即 `bindEntryView(view, position)` 把原位换成占位卡（拖影位图已提前生成，不受影响）；`ACTION_DROP`（松手瞬间）调 `finishEntryDrag()` 立即重绑可见 child 恢复占位（不再 `notifyDataSetChanged`）并在后台线程保存顺序，`ACTION_DRAG_ENDED` 兜底幂等调用；`saveEntryOrder()` 在 `Thread` 中调 `VaultStore.reorder`（加密+fsync 不阻塞主线程）。
 - **`EntryEditActivity`**（`EXTRA_ENTRY_ID` / `EXTRA_PREFILL_URI`）：
   - 编辑已有条目：标题「编辑验证码」；只显示「名称」「账户」两个输入框（`advanced_fields` 整块 `GONE`，含密钥 + 高级设置）；底部「导出」(`ButtonTonal`)、「删除」(`ButtonDanger`)；顶栏右侧「保存」文字按钮（`ButtonText`，键盘不遮挡）。
   - 手动添加（均无）：标题「手动添加」；显示名称、账户、密钥（`secret_edit`，monospace，自动大写）+「高级设置」折叠行（`advanced_toggle` + `advanced_arrow`，点击展开/收起 `advanced_section`，箭头 90°↔270°）：算法（SHA1/SHA256/SHA512）、位数（6/8）、周期（秒）；隐藏导出/删除。
@@ -81,7 +81,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `MainActivity.kt` | 主页列表、倒计时刷新、验证码复制、FAB 菜单、从图片选择、剪贴板导入、排序模式（拖动/动画/占位/保存顺序）、主页验证锁屏 |
+| `MainActivity.kt` | 主页列表、倒计时刷新、验证码复制、FAB 菜单、从图片选择、剪贴板导入、长按拖动排序（动画/占位/保存顺序）、主页验证锁屏 |
 | `ScanActivity.kt` | Camera2 预览 + ZXing 解码 otpauth 二维码（多码时冻结画面、覆盖选择遮罩）→ 跳确认添加页 |
 | `EntryEditActivity.kt` | 条目编辑（仅名称/账户）、删除、手动添加/扫码确认添加（高级设置折叠）、IME insets |
 | `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制 otpauth 文本） |
@@ -106,8 +106,8 @@
 - `EntryEditActivity` 的 insets 监听需判断**四个方向** padding 是否变化（只判断 bottom 会导致手势导航下 top padding 不生效、toolbar 压状态栏）；IME 出现时 bottom = `max(bars.bottom, ime.bottom)` 并 `requestRectangleOnScreen`。
 - `VaultStore` 的写操作（`add/update/delete/reorder`）立即更新内存 `cache` 并返回，AES 加密 + `fd.sync()` + rename 写盘由内部 `writeExecutor`（`Executors.newSingleThreadExecutor()`）串行异步执行，写盘失败在主线程 toast「保存失败」；调用方可在主线程直接调用，点保存后立即 toast 并返回，无停顿。首次 `entries()` 读盘解密仍是同步的（仅进程首次加载）。
 - 验证码 `TextView` 宽度在 `bindCode` 中按位数固定（6 位 130dp / 8 位 170dp），`layout_width` 默认 130dp；改字号/字体后需复测圆环是否仍对齐。
-- 排序：`bindEntryView` 内用 `view.tag == TAG_PLACEHOLDER` 仅在状态变化时 `setBackgroundResource`；`finishEntryDrag` 不调用 `notifyDataSetChanged`（直接重绑可见 child）；`saveEntryOrder` 在 `Thread` 中调 `VaultStore.reorder`。
-- 首页列表项点击与涟漪：`entry_card` 自身 `clickable` 并绑定点击（不用 `ListView.setOnItemClickListener`），`ListView` 的 `listSelector` 设为 `@android:color/transparent`（否则默认 selector 会画出矩形阴影）；排序模式下需把卡片/验证码的 `isClickable` 设为 false，避免子视图消费 DOWN 拦截 `ListView` 的 `OnTouchListener`。
+- 排序：拖动状态用 `dragPosition`（-1 表示未拖动）标记；拖影用自定义 `DragShadow`（`renderCardBitmap` 预渲染的正常卡片位图，不依赖 view 当前状态），`startEntryDrag` 在 `startDragAndDrop` 之后立即把原位绑定成占位卡；`bindEntryView` 内用 `view.tag == TAG_PLACEHOLDER` 仅在状态变化时 `setBackgroundResource`；`finishEntryDrag` 不调用 `notifyDataSetChanged`（直接重绑可见 child）；`saveEntryOrder` 在 `Thread` 中调 `VaultStore.reorder`。长按入口是 card 与 codeView 的 `OnLongClickListener`（返回 true 消费，不触发点击），直接调 `startEntryDrag`。
+- 首页列表项点击与涟漪：`entry_card` 自身 `clickable` 并绑定点击（不用 `ListView.setOnItemClickListener`），`ListView` 的 `listSelector` 设为 `@android:color/transparent`（否则默认 selector 会画出矩形阴影）；长按（card 与 codeView 都设 `OnLongClickListener`）直接调 `startEntryDrag` 开始拖动并返回 true。
 - `block_screenshots` 默认 true；「截图验证」前需在设置里关闭，测完恢复。
 - 图标 `ic_launcher.xml`：无 monochrome；颜色为外圈 `#215694 / #0078D4 → #1A508B` + 内部亮圆 `#7AE2CB → #27A08D`。
 - 没有 git 仓库时 `versionName` 的 commit 段为 `unknown`（`app/build.gradle.kts` 的 `gitShortCommitId` 回退）。

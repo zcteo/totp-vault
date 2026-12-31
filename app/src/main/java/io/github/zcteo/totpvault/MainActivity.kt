@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Point
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,9 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.DragEvent
 import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.animation.OvershootInterpolator
@@ -23,7 +24,6 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
-import kotlin.math.abs
 import java.util.UUID
 
 class MainActivity : Activity() {
@@ -43,10 +43,7 @@ class MainActivity : Activity() {
     private var loadErrorShown = false
     private var fabMenuOpen = false
     private var dragPosition = -1
-    private var sortMode = false
-    private var sortDownPosition = -1
-    private var sortDownY = 0f
-    private var sortTouchSlop = 0
+
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
@@ -71,11 +68,7 @@ class MainActivity : Activity() {
         adapter = EntryAdapter()
         listView.adapter = adapter
         listView.emptyView = findViewById(R.id.empty_view)
-        sortTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
-        listView.setOnTouchListener { _, event -> handleSortTouch(event) }
         listView.setOnDragListener { _, event -> handleEntryDrag(event) }
-        findViewById<View>(R.id.sort_button).setOnClickListener { toggleSortMode() }
-        findViewById<View>(R.id.sort_done_button).setOnClickListener { toggleSortMode() }
         fab = findViewById(R.id.fab)
         fabScrim = findViewById(R.id.fab_menu_scrim)
         fabMenuContainer = findViewById(R.id.fab_menu_container)
@@ -117,7 +110,7 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT
             ) {
-                if (sortMode) toggleSortMode() else if (fabMenuOpen) closeFabMenu() else finish()
+                if (fabMenuOpen) closeFabMenu() else finish()
             }
         }
         reloadEntries()
@@ -137,9 +130,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (sortMode) {
-            toggleSortMode()
-        } else if (fabMenuOpen) {
+        if (fabMenuOpen) {
             closeFabMenu()
         } else {
             super.onBackPressed()
@@ -390,7 +381,7 @@ class MainActivity : Activity() {
         val card = view.findViewById<View>(R.id.entry_card)
         val content = view.findViewById<View>(R.id.entry_content)
         val chevron = view.findViewById<View>(R.id.entry_chevron)
-        val placeholder = sortMode && dragPosition >= 0 && position == dragPosition
+        val placeholder = dragPosition >= 0 && position == dragPosition
         if (placeholder != (view.tag == TAG_PLACEHOLDER)) {
             if (placeholder) {
                 card.setBackgroundResource(R.drawable.bg_card_placeholder)
@@ -404,12 +395,7 @@ class MainActivity : Activity() {
                 view.tag = null
             }
         }
-        if (placeholder) {
-            // 先清监听再关 clickable（setOnClickListener(null) 在不可点击时会重新打开 CLICKABLE）
-            card.setOnClickListener(null)
-            card.isClickable = false
-            return
-        }
+        if (placeholder) return
         val entry = entries[position]
         val issuerView = view.findViewById<TextView>(R.id.entry_issuer)
         val accountView = view.findViewById<TextView>(R.id.entry_account)
@@ -423,19 +409,14 @@ class MainActivity : Activity() {
         }
         bindCode(view, entry, TotpGenerator.nowSeconds())
         val codeView = view.findViewById<TextView>(R.id.entry_code)
-        if (sortMode) {
-            // 排序模式由列表的触摸监听统一处理拖动，卡片/验证码不能消费 DOWN 事件；
-            // 必须先清监听再关 clickable（setOnClickListener(null) 在不可点击时会重新打开 CLICKABLE）
-            card.setOnClickListener(null)
-            codeView.setOnClickListener(null)
-            card.isClickable = false
-            codeView.isClickable = false
-        } else {
-            card.isClickable = true
-            codeView.isClickable = true
-            card.setOnClickListener { openEntry(entry) }
-            codeView.setOnClickListener { copyCode(entry) }
-        }
+        card.isClickable = true
+        card.isLongClickable = true
+        codeView.isClickable = true
+        codeView.isLongClickable = true
+        card.setOnClickListener { openEntry(entry) }
+        card.setOnLongClickListener { startEntryDrag(view, position); true }
+        codeView.setOnClickListener { copyCode(entry) }
+        codeView.setOnLongClickListener { startEntryDrag(view, position); true }
     }
 
     private fun bindCode(view: View, entry: TotpEntry, now: Long) {
@@ -460,49 +441,31 @@ class MainActivity : Activity() {
         if (position !in entries.indices) return
         dragPosition = position
         listView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        view.startDragAndDrop(null, View.DragShadowBuilder(view), position, 0)
-        // 拖影生成后再把原位替换成占位卡片，避免拖影变成空白
-        view.post {
-            if (sortMode && dragPosition >= 0) {
-                val child = listView.getChildAt(dragPosition - listView.firstVisiblePosition)
-                if (child != null) bindEntryView(child, dragPosition)
-            }
-        }
+        // 先抓一张正常卡片位图做拖影，再把原位换成占位卡，避免拖影跟着卡片变成占位样式
+        val shadow = DragShadow(renderCardBitmap(view))
+        view.startDragAndDrop(null, shadow, position, 0)
+        bindEntryView(view, position)
     }
 
-    private fun toggleSortMode() {
-        sortMode = !sortMode
-        sortDownPosition = -1
-        if (sortMode && fabMenuOpen) closeFabMenu()
-        findViewById<View>(R.id.sort_banner).visibility = if (sortMode) View.VISIBLE else View.GONE
-        if (!sortMode) {
-            saveEntryOrder()
-            toast(getString(R.string.sort_saved))
-        }
-        adapter.notifyDataSetChanged()
+    /** 把正常状态的卡片画到位图上，供拖影使用（不依赖 view 后续的状态变化）。 */
+    private fun renderCardBitmap(view: View): Bitmap {
+        val width = view.width.coerceAtLeast(1)
+        val height = view.height.coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        return bitmap
     }
 
-    /** 排序模式下：按下后移动超过 touchSlop 即开始拖动（不需要长按），并消费触摸避免点击/滚动冲突。 */
-    private fun handleSortTouch(event: MotionEvent): Boolean {
-        if (!sortMode) return false
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                sortDownPosition = listView.pointToPosition(event.x.toInt(), event.y.toInt())
-                sortDownY = event.y
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (dragPosition < 0 && sortDownPosition in entries.indices &&
-                    abs(event.y - sortDownY) > sortTouchSlop
-                ) {
-                    val child = listView.getChildAt(sortDownPosition - listView.firstVisiblePosition)
-                    if (child != null) startEntryDrag(child, sortDownPosition) else sortDownPosition = -1
-                }
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                sortDownPosition = -1
-            }
+    /** 用预渲染位图绘制拖影，保证跟手的卡片始终是正常卡片样式。 */
+    private class DragShadow(private val bitmap: Bitmap) : View.DragShadowBuilder() {
+        override fun onProvideShadowMetrics(outShadowSize: Point, outShadowTouchPoint: Point) {
+            outShadowSize.set(bitmap.width, bitmap.height)
+            outShadowTouchPoint.set(bitmap.width / 2, bitmap.height / 2)
         }
-        return true
+
+        override fun onDrawShadow(canvas: Canvas) {
+            canvas.drawBitmap(bitmap, 0f, 0f, null)
+        }
     }
 
     private fun handleEntryDrag(event: DragEvent): Boolean {
@@ -517,7 +480,7 @@ class MainActivity : Activity() {
                 } else if (y > listView.height - edge) {
                     listView.scrollListBy(dp(16))
                 }
-                // 手指越过目标条目中线才交换，避免停在两行中间时来回抖动
+                // 越过目标条目 30% 处才交换（向上拖为 70%），避免停在两行中间时来回抖动
                 var moved = true
                 while (moved) {
                     moved = false
@@ -557,6 +520,7 @@ class MainActivity : Activity() {
         }
         return false
     }
+
 
     /** 拖动结束：立即去掉占位卡片并保存顺序。 */
     private fun finishEntryDrag() {
