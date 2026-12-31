@@ -1,8 +1,8 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#EEF2F9" />
+    <solid android:color="@color/card_placeholder" />
     <stroke
         android:width="1.5dp"
-        android:color="#B9C6DD"
+        android:color="@color/card_placeholder_stroke"
         android:dashWidth="6dp"
         android:dashGap="4dp" />
     <corners android:radius="@dimen/background_corner_radius" />

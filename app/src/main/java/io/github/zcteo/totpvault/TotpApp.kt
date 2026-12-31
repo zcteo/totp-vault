@@ -11,6 +11,7 @@ class TotpApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ThemeController.apply(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) {
                 resumedCount++

@@ -1,0 +1,20 @@
+<resources>
+    <color name="background">#101418</color>
+    <color name="card">#1B2128</color>
+    <color name="primary">#8AB4F8</color>
+    <color name="primary_button">#3B6FD6</color>
+    <color name="primary_container">#1F3358</color>
+    <color name="code_blue">#A8C7FA</color>
+    <color name="text">#E3E7ED</color>
+    <color name="muted">#9AA3AE</color>
+    <color name="ripple">#338AB4F8</color>
+    <color name="failure">#F2B8B5</color>
+    <color name="danger_bg">#B3261E</color>
+    <color name="ring_track">#2C3540</color>
+    <color name="input">#232A33</color>
+    <color name="input_disabled">#1C222A</color>
+    <color name="input_disabled_stroke">#3A4451</color>
+    <color name="divider">#2A323C</color>
+    <color name="card_placeholder">#151B22</color>
+    <color name="card_placeholder_stroke">#3C4756</color>
+</resources>

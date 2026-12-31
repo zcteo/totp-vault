@@ -10,7 +10,7 @@
   - 编辑：已有条目只显示名称/账户（`advanced_fields` 隐藏），可导出二维码（需验证）、删除；保存 toast「已保存」、删除 toast「已删除」；无输入框 hint、无底部说明文案；
   - 排序：长按条目直接拖动 → `startDragAndDrop`，越过目标 30%（`DRAG_SWAP_RATIO=0.3`）换位，`while` 连跨，160ms 换位动画；长按拖起后原位立即显示虚线占位卡（`bg_card_placeholder`），拖影用拖动开始前的正常卡片位图（自定义 `DragShadowBuilder`，拖影不会变成占位样式），松手 `ACTION_DROP` 立即恢复 + 后台线程保存顺序（`VaultStore.reorder`）；
   - 导出：设置 →「导入导出」二级页 → 三个导出入口：「二维码导出」验证后逐条（「下一个」/「完成」），每页「复制文本」复制当前条目明文 otpauth，点击二维码切换最高亮度、再点还原；「导出到剪贴板」验证后复制全部条目明文（每行一个）；「导出到文件」验证后在单页输入两次密码（或勾选「明文导出（不推荐）」禁用密码框），通过 SAF 选择位置写入文件，文件可选密码加密；截屏由全局「禁止截屏」开关控制；
-  - 设置：开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）+ 行「导入导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
+  - 设置：第一项「主题」入口（副标题显示当前选择）→ 弹窗 `ThemeDialog`（跟随系统 / 浅色模式 / 深色模式，默认跟随系统）；开关「打开应用时验证身份」「禁止截屏」（默认开，`ScreenPolicy` 统一加 `FLAG_SECURE`）；行「导入导出」「关于」（`AboutActivity`：版本 + 导出验证/数据安全说明）；
   - 打开主页验证：冷启动或退到后台 > 60 秒回前台时验证（`TotpApp` 前景/背景计数 + `AuthGate.requiresAuth`）；
   - AndroidKeyStore 主 key（StrongBox 优先）+ AES-256-GCM 存储（`vault.bin`，JSON 结构 id/issuer/account/secret/algorithm/digits/period）；
   - 桌面图标：白底 + 锁形主体图标（顶弧 + 心形锁形 + 渐变圆叠层）；无 monochrome 层（`ic_launcher_foreground.xml` 已删）；
@@ -35,7 +35,7 @@
 - `VaultStore.addAll(context, entries)`：批量添加，跳过与已有条目或本批次重复的项，返回实际新增数量；有新增时整表保存一次。
 - `VaultStore.reorder(context, ordered)`：校验 id 集合一致后按新顺序整表保存（拖动排序落盘用；由 `MainActivity.saveEntryOrder()` 在后台 `Thread` 调用，避免主线程卡顿）。
 - 解密失败抛出 `IllegalStateException`，UI 应提示但不要清空/覆盖原文件。
-- `Prefs`（SharedPreferences `totp_vault_prefs`）：`require_auth_on_open`（默认 false）、`block_screenshots`（默认 true）。
+- `Prefs`（SharedPreferences `totp_vault_prefs`）：`require_auth_on_open`（默认 false）、`block_screenshots`（默认 true）、`theme_mode`（0 跟随系统 / 1 浅色 / 2 深色，默认 0）。
 
 ### 文件导入导出与加密
 
@@ -72,7 +72,8 @@
 
 ### 界面（Material 3 风格）
 
-- 配色集中在 `values/colors.xml`（浅色背景、白色卡片、蓝色主色、验证码蓝、错误红、次要文字等）。
+- 配色集中在 `values/colors.xml`（浅色）与 `values-night/colors.xml`（暗色，同名颜色覆盖）：背景、卡片、主色（`primary`）与按钮主色（`primary_button`）、验证码蓝、错误文字红（`failure`）与危险按钮背景（`danger_bg`）、次要文字、输入框、占位卡虚线等；`values-night/themes.xml` 提供暗色 `Theme.TotpVault`（`Theme.Material.NoActionBar`，状态栏/导航栏浅色图标）与 `Theme.TotpVault.Dialog`。
+- **暗色模式**：设置「主题」三选一：跟随系统（默认）/ 浅色模式 / 深色模式（`Prefs.theme_mode`）。`ThemeController.apply(context)` 调 `UiModeManager.setApplicationNightMode(MODE_NIGHT_AUTO/NO/YES)`（API 31+），由系统切换 `-night` 资源并重建 Activity；`TotpApp.onCreate` 启动时同步一次，`ThemeDialog` 选中后立即应用。布局与代码颜色全部引用 `@color` 资源；扫码页黑底白字与二维码图像固定黑白，不随主题变化。`values/themes.xml` 与 `values-night/themes.xml` 都设 `forceDarkAllowed=false`，不使用系统强制暗色。
 - **主页 `MainActivity`**：
   - toolbar：左侧标题「身份验证器」，右侧是设置按钮（`ic_settings`）；没有导出图标（导出入口在设置）。
   - 列表 `ListView`（`BaseAdapter`）item：白色圆角卡片（无阴影），右侧 `ic_chevron` 表示可点进二级页；第一行 = 名称（单行省略）；第二行 = 账户（单行省略）；第三行 = 验证码 `TextView`（`CodeText` 样式，`bindCode` 中按位数固定宽度让圆环横向位置稳定）+ `CountdownRingView`（细环，剩余 ≤20% 变 `failure` 色，环中心显示剩余秒数，**顺时针收**）。
@@ -90,7 +91,8 @@
   - 键盘：root insets 监听设置 `padding`，底部取 `max(bars.bottom, ime.bottom)`（判断**四个方向** padding 是否变化再 `setPadding`，勿只判断 bottom，否则 gesture nav 下 top padding 不生效）；IME 弹出时 `view.post { currentFocus.requestRectangleOnScreen(...) }` 把聚焦输入框滚到键盘上方。
 - **`TextImportActivity`**：FAB 菜单「文本导入」打开的二级页；toolbar 返回 + 标题「文本导入」；白色卡片内多行输入框 `text_input`（hint「粘贴 otpauth 链接，每行一个」）+ `ButtonFilled`「导入」（`import_button`）；不自动读取剪贴板，由用户自行粘贴/输入；点「导入」用 `OtpauthUri.parseLines` 解析：空文本 toast「请粘贴或输入文本」；全部解析失败时弹 `TextDialog` 展示强类型错误（每条「第 N 行：错误」+ 原始行文本），不再 toast；无失败行时，1 条跳 `EntryEditActivity` 确认页，多条弹 `ConfirmDialog`（「总共检测到 N 个账号，是否导入」/「取消」「导入」）；有成功有失败时弹 `ConfirmDialog`（「总共检测到 N 个账号，M 行解析失败，是否导入」，附中性按钮「查看解析失败的文本」→ `TextDialog` 同样展示失败行），确认「导入」后单条跳确认页、多条 `VaultStore.addAll` 批量导入并 toast 结果；导入有新增后 `finish()` 回主页；insets 监听含 IME（同 `EntryEditActivity`）。
 - **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；`MODE_ALL` 顺序与主页列表一致；不再自动复制全部文本（已拆到「导出到剪贴板」）；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) finish() }`。
-- **`SettingsActivity`**：卡片一（两个 `Switch`）：「打开应用时验证身份」「禁止截屏」；卡片二（两行可点击，带 `ic_chevron`）：「导入导出」→ `ImportExportActivity`、「关于」→ `AboutActivity`；`onActivityResult` 调 `AuthGate.onActivityResult`。
+- **`SettingsActivity`**：每个设置项单独一张卡片（不合并）：第一张「主题」入口行（`theme_row`，副标题 `theme_summary` 显示当前选择，`onResume` 刷新）→ 弹窗 `ThemeDialog`；「打开应用时验证身份」`Switch`；「禁止截屏」`Switch`；「导入导出」行 → `ImportExportActivity`；「关于」行 → `AboutActivity`（后两行带 `ic_chevron`）；`onActivityResult` 调 `AuthGate.onActivityResult`。
+- **主题弹窗 `ThemeDialog`**（`dialog_theme.xml` + `Theme.TotpVault.Dialog`）：标题「主题」+ `RadioGroup`「跟随系统」「浅色模式」「深色模式」+「取消」；打开时按 `Prefs.themeMode` 回显选中项，点击选项立即保存 `Prefs.theme_mode`、关闭弹窗并调 `ThemeController.apply(activity)`（由系统重建 Activity 应用新主题；点已选项仅关闭）。
 - **`ImportExportActivity`**：设置里的「导入导出」二级页；导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」。二维码导出启动 `ExportQrActivity`（`MODE_ALL`），导出到剪贴板复制全部明文，导出到文件启动 `ExportFileActivity`，三者均先 `AuthGate` 验证；从文件导入使用 `ACTION_OPEN_DOCUMENT`，读取上限 10 MiB，解析 `ExportFileCodec`，加密文件弹 `PasswordDialog`，解密后交给 `ImportFlow`；`onActivityResult` 同时处理 `REQ_OPEN_FILE` 和 `AuthGate.onActivityResult`。
 - **`ExportFileActivity`**：单页导出到文件；默认密码加密，支持「明文导出（不推荐）」复选框；密码校验用 `PasswordRules`；`ACTION_CREATE_DOCUMENT` 选择位置后后台写文件；后台加密/写入期间禁用按钮，成功后清空密码并 `finish()`；密码字段 `saveEnabled=false`，不进入实例状态；从 SAF 返回后处理 `skipAuthCheckOnce`，取消时重新受 `AuthGate.isVerified()` 约束。
 - **`AboutActivity`**：应用图标（`ic_launcher`）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
@@ -108,7 +110,8 @@
 | `EntryEditActivity.kt` | 条目编辑（仅名称/账户）、删除、手动添加/扫码确认添加（高级设置折叠）、IME insets |
 | `TextImportActivity.kt` | 文本导入二级页（多行输入框 → 复用 `ImportFlow`） |
 | `ExportQrActivity.kt` | 单项与全部导出二维码页（「下一个」流程、复制当前 otpauth 文本；不再自动复制全部文本） |
-| `SettingsActivity.kt` | 两个开关（打开验证/禁止截屏）、导入导出入口、关于入口 |
+| `SettingsActivity.kt` | 主题入口、两个开关（打开验证/禁止截屏）、导入导出入口、关于入口 |
+| `ThemeDialog.kt` | 主题选择弹窗（跟随系统 / 浅色模式 / 深色模式单选，立即生效） |
 | `AboutActivity.kt` | 应用名/版本、导出验证说明、数据安全说明 |
 | `ImportExportActivity.kt` | 导入导出二级页（二维码/剪贴板/文件导出、从文件导入） |
 | `ExportFileActivity.kt` | 导出到文件单页（双密码框、明文导出复选框、SAF 写入） |
@@ -128,7 +131,8 @@
 | `QrCodec.kt` | ZXing 二维码生成、Y 平面单码/多码解码、Bitmap 解码 |
 | `QrOverlayView.kt` | 扫码页多码选择遮罩（变暗、二维码中心圆形箭头、取消、底部提示） |
 | `CountdownRingView.kt` | 条目倒计时环（细环 + 中心数字 + 顺时针收） |
-| `Prefs.kt` | `require_auth_on_open`、`block_screenshots` |
+| `Prefs.kt` | `require_auth_on_open`、`block_screenshots`、`theme_mode` |
+| `ThemeController.kt` | 按 `Prefs.themeMode` 调 `UiModeManager.setApplicationNightMode` 切换应用夜间模式 |
 | `app/src/test/.../TotpTest.kt` | RFC 6238 向量、Base32、otpauth 往返、多行文本与错误类型单元测试（13 个） |
 | `app/src/test/.../QrCodecTest.kt` | 多码 luma 解码单元测试（3 个） |
 | `app/src/test/.../ExportFileCodecTest.kt` | 文件格式、密码规则、PBKDF2 向量、加密往返、篡改/非法字段单元测试（6 个） |
@@ -147,6 +151,7 @@
 - 文件加密版本 1 的算法参数固定在 `ExportFileCodec`（`PBKDF2WithHmacSHA256` 600000 次 / `AES-256-GCM`），文件里不写 `cipher`、`kdf`、`iterations`；升级参数必须提升 `version` 并保留旧版本解析；AAD 使用内置常量 + salt/iv。
 - 导出密码只允许 ASCII `0x21..0x7E`、至少 8 位、不 trim/归一化；忘记无法恢复；密码字段 `saveEnabled=false`，禁止进入 `onSaveInstanceState`；`ExportFileActivity` 从 SAF 返回成功时允许完成本次导出，取消/失败后恢复 `AuthGate` 过期检查。
 - 文件导入和文本导入共用 `ImportFlow`；改导入确认、失败行展示或去重逻辑只改这里。
+- 主题：`ThemeController.apply` 依赖 API 31 的 `UiModeManager.setApplicationNightMode`（minSdk 31，无需版本判断）；切换主题由系统重建 Activity，不要给 Activity 声明 `configChanges="uiMode"`。新增颜色需同时加到 `values/colors.xml` 与 `values-night/colors.xml`；不要在布局或代码里硬编码主题色（扫码页固定黑底白字、二维码固定黑白除外）。
 - 没有 git 仓库时 `versionName` 的 commit 段为 `unknown`（`app/build.gradle.kts` 的 `gitShortCommitId` 回退）。
 
 ## 待验证
@@ -174,3 +179,4 @@
   20. 导出到文件（明文）：勾选「明文导出（不推荐）」后两个密码框清空且不可输入，安全提醒此时才出现，按钮变为「导出明文文件」；取消勾选后密码框恢复空白可输入；明文文件可被「从文件导入」直接读取，不需要密码。
   21. 密码校验：空格、Tab、换行、中文、全角符号、emoji、不可见字符被拒绝；长度不足 8 位、两次输入不一致被拒绝；提示忘记密码无法恢复。
   22. 从文件导入：明文文件直接进入导入确认；加密文件弹密码框；单条跳确认添加，多条弹确认框后批量导入（重复跳过、只追加不覆盖）；解析失败行可查看；超过 10 MiB 提示文件过大；取消文件选择器不产生文件/导入。
+  23. 暗色模式：设置第一个入口「主题」（副标题显示当前选择）弹出主题弹窗，选择「跟随系统 / 浅色模式 / 深色模式」立即生效（Activity 重建），设置页副标题同步更新；点击「取消」不改主题；跟随系统时切换系统深色开关，应用跟随；冷启动与重启进程后保持选择；各页面（主页列表/空态/锁定页/FAB 菜单/编辑页/文本导入/导出二维码/导入导出/导出文件/关于/设置/各类弹窗）在深色模式下文字与卡片可读、无白块；二维码扫描页保持黑底白字且二维码可识别。

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 
 class SettingsActivity : Activity() {
@@ -49,12 +50,31 @@ class SettingsActivity : Activity() {
             ScreenPolicy.apply(this)
         }
 
+        findViewById<View>(R.id.theme_row).setOnClickListener {
+            ThemeDialog.show(this)
+        }
         findViewById<View>(R.id.import_export_row).setOnClickListener {
             startActivity(Intent(this, ImportExportActivity::class.java))
         }
         findViewById<View>(R.id.about_row).setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshThemeSummary()
+    }
+
+    private fun refreshThemeSummary() {
+        val text = getString(
+            when (Prefs.themeMode(this)) {
+                Prefs.THEME_LIGHT -> R.string.theme_light
+                Prefs.THEME_DARK -> R.string.theme_dark
+                else -> R.string.theme_follow_system
+            }
+        )
+        findViewById<TextView>(R.id.theme_summary).text = text
     }
 
     @Deprecated("Deprecated in Java")

@@ -105,6 +105,10 @@
     <string name="about_version">版本 %1$s</string>
     <string name="settings_auth_on_open_title">打开应用时验证身份</string>
     <string name="settings_auth_on_open_summary">开启后，冷启动或离开应用超过 60 秒再回来时需要验证锁屏密码或生物识别</string>
+    <string name="settings_theme_title">主题</string>
+    <string name="theme_follow_system">跟随系统</string>
+    <string name="theme_light">浅色模式</string>
+    <string name="theme_dark">深色模式</string>
     <string name="settings_export_note_title">导出始终需要验证身份</string>
     <string name="settings_export_note_body">单个条目导出二维码，以及设置「导入导出」中的二维码、剪贴板和文件导出，在开始前都需要验证锁屏密码或生物识别。</string>
     <string name="settings_security_note_title">数据安全</string>
