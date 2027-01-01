@@ -90,11 +90,16 @@ class ExportFileActivity : Activity() {
         passwordEdit.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         confirmEdit.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
 
-        entries = try {
-            VaultStore.entries(this)
+        val loaded = try {
+            entries = VaultStore.entries(this)
+            true
         } catch (e: Exception) {
             toast(getString(R.string.vault_load_failed, e.displayMessage(this)))
-            emptyList()
+            false
+        }
+        if (!loaded) {
+            finish()
+            return
         }
         if (entries.isEmpty()) {
             toast(getString(R.string.no_entries))
@@ -111,6 +116,26 @@ class ExportFileActivity : Activity() {
             } else if (passwordEdit.isEnabled && !plaintextCheck.isChecked) {
                 PasswordRules.validate(passwordEdit.text.toString())?.let { error ->
                     showPasswordError(passwordEdit, getString(error.messageRes), overlapAnchor = true)
+                }
+            }
+        }
+        confirmEdit.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) {
+                if (!firstFieldErrorShowing) hidePasswordError()
+            } else if (confirmEdit.isEnabled && !plaintextCheck.isChecked) {
+                val first = passwordEdit.text.toString()
+                val second = confirmEdit.text.toString()
+                val firstError = PasswordRules.validate(first)
+                when {
+                    firstError != null -> showPasswordError(
+                        passwordEdit,
+                        getString(firstError.messageRes),
+                        overlapAnchor = true
+                    )
+                    first != second -> showPasswordError(
+                        confirmEdit,
+                        getString(R.string.password_mismatch)
+                    )
                 }
             }
         }
@@ -169,6 +194,7 @@ class ExportFileActivity : Activity() {
         if (!pickerOpen && !AuthGate.isVerified()) {
             clearPending()
             clearPasswordFields()
+            toast(getString(R.string.auth_expired))
             finish()
         }
     }

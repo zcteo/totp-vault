@@ -25,6 +25,7 @@ class EntryEditActivity : Activity() {
     private lateinit var exportButton: View
     private lateinit var deleteButton: View
     private var entryId: String? = null
+    private var editingEntry: TotpEntry? = null
     private var saving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +76,7 @@ class EntryEditActivity : Activity() {
         val existing = VaultStore.find(this, intent.getStringExtra(EXTRA_ENTRY_ID))
         if (existing != null) {
             entryId = existing.id
+            editingEntry = existing
             findViewById<TextView>(R.id.page_title).setText(R.string.title_edit_entry)
             bind(existing)
             // 编辑已有条目时只能改名称和账号，密钥/算法/位数/周期隐藏且不可编辑
@@ -128,22 +130,6 @@ class EntryEditActivity : Activity() {
 
     private fun save() {
         if (saving) return
-        val secret = Base32.normalize(secretEdit.text.toString())
-        if (secret == null) {
-            toast(getString(R.string.secret_invalid))
-            return
-        }
-        val period = periodEdit.text.toString().trim().toIntOrNull() ?: 30
-        if (period !in TotpEntry.MIN_PERIOD..TotpEntry.MAX_PERIOD) {
-            toast(getString(R.string.period_invalid))
-            return
-        }
-        val digits = if (digitsGroup.checkedRadioButtonId == R.id.digits_8) 8 else 6
-        val algorithm = when (algorithmGroup.checkedRadioButtonId) {
-            R.id.algorithm_sha256 -> TotpAlgorithm.SHA256
-            R.id.algorithm_sha512 -> TotpAlgorithm.SHA512
-            else -> TotpAlgorithm.SHA1
-        }
         val issuer = issuerEdit.text.toString().trim()
         val account = accountEdit.text.toString().trim()
         if (issuer.isEmpty() && account.isEmpty()) {
@@ -151,7 +137,32 @@ class EntryEditActivity : Activity() {
             return
         }
         val id = entryId
-        val entry = TotpEntry(id ?: UUID.randomUUID().toString(), issuer, account, secret, algorithm, digits, period)
+        val entry = if (id != null) {
+            // 编辑已有条目只允许改名称/账户，密钥、算法、位数、周期沿用原值
+            val base = editingEntry ?: run {
+                toast(getString(R.string.error_entry_not_found))
+                return
+            }
+            base.copy(issuer = issuer, account = account)
+        } else {
+            val secret = Base32.normalize(secretEdit.text.toString())
+            if (secret == null) {
+                toast(getString(R.string.secret_invalid))
+                return
+            }
+            val period = periodEdit.text.toString().trim().toIntOrNull()
+            if (period == null || period !in TotpEntry.MIN_PERIOD..TotpEntry.MAX_PERIOD) {
+                toast(getString(R.string.period_invalid))
+                return
+            }
+            val digits = if (digitsGroup.checkedRadioButtonId == R.id.digits_8) 8 else 6
+            val algorithm = when (algorithmGroup.checkedRadioButtonId) {
+                R.id.algorithm_sha256 -> TotpAlgorithm.SHA256
+                R.id.algorithm_sha512 -> TotpAlgorithm.SHA512
+                else -> TotpAlgorithm.SHA1
+            }
+            TotpEntry(UUID.randomUUID().toString(), issuer, account, secret, algorithm, digits, period)
+        }
         saving = true
         // VaultStore 立即更新内存缓存，加密与写盘在内部后台线程完成
         try {

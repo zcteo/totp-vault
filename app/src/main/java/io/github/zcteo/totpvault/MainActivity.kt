@@ -184,6 +184,7 @@ class MainActivity : Activity() {
             onCancel = { message ->
                 authPromptShowing = false
                 showLock(message)
+                toast(message)
             }
         )
     }
@@ -559,8 +560,17 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             return
         }
-        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("TOTP", code))
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        if (clipboard == null) {
+            toast(getString(R.string.clipboard_unavailable))
+            return
+        }
+        try {
+            clipboard.setPrimaryClip(ClipData.newPlainText("TOTP", code))
+        } catch (_: Exception) {
+            toast(getString(R.string.clipboard_copy_failed))
+            return
+        }
         toast(getString(R.string.code_copied))
     }
 

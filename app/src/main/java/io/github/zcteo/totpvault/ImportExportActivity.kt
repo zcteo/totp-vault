@@ -63,14 +63,9 @@ class ImportExportActivity : Activity() {
     }
 
     private fun exportClipboard() {
-        val entries = try {
-            VaultStore.entries(this)
-        } catch (e: Exception) {
-            showFailure(getString(R.string.vault_load_failed, e.displayMessage(this)))
-            return
-        }
+        val entries = loadEntries() ?: return
         if (entries.isEmpty()) {
-            showFailure(getString(R.string.no_entries))
+            toast(getString(R.string.no_entries))
             return
         }
         AuthGate.authenticate(
@@ -78,35 +73,26 @@ class ImportExportActivity : Activity() {
             title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
             onSuccess = { copyAllToClipboard(entries) },
-            onCancel = { message -> showFailure(message) }
+            onCancel = { message -> toast(message) }
         )
     }
 
     private fun copyAllToClipboard(entries: List<TotpEntry>) {
         val clipboard = getSystemService(ClipboardManager::class.java)
         if (clipboard == null) {
-            showFailure(getString(R.string.clipboard_unavailable))
+            toast(getString(R.string.clipboard_unavailable))
             return
         }
         try {
             clipboard.setPrimaryClip(ClipData.newPlainText("otpauth", OtpauthUri.buildLines(entries)))
         } catch (_: Exception) {
-            showFailure(getString(R.string.clipboard_copy_failed))
+            toast(getString(R.string.clipboard_copy_failed))
             return
         }
         TextDialog.show(
             activity = this,
             text = getString(R.string.all_text_copied, entries.size),
             title = getString(R.string.dialog_success),
-            closeText = getString(R.string.action_confirm)
-        )
-    }
-
-    private fun showFailure(reason: String) {
-        TextDialog.show(
-            activity = this,
-            text = reason,
-            title = getString(R.string.dialog_failure),
             closeText = getString(R.string.action_confirm)
         )
     }
@@ -244,17 +230,7 @@ class ImportExportActivity : Activity() {
                     passwordDialog.setError(getString(R.string.file_import_decrypt_failed))
                 } else {
                     passwordDialog.dismiss()
-                    val decrypted = text.orEmpty()
-                    if (decrypted.isBlank()) {
-                        TextDialog.show(
-                            activity = this,
-                            text = getString(R.string.file_import_empty),
-                            title = getString(R.string.dialog_failure),
-                            closeText = getString(R.string.action_confirm)
-                        )
-                    } else {
-                        importPlainText(decrypted)
-                    }
+                    importPlainText(text.orEmpty())
                 }
             }
         }.start()

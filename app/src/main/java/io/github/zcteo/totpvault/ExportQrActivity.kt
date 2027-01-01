@@ -68,9 +68,12 @@ class ExportQrActivity : Activity() {
         bright = savedInstanceState?.getBoolean(KEY_BRIGHT, false) ?: false
         titleView.setText(if (modeAll) R.string.export_qr else R.string.export)
         hintView.setText(if (modeAll) R.string.export_all_hint else R.string.export_hint)
-        loadItems()
+        if (!loadItems()) {
+            finish()
+            return
+        }
         if (items.isEmpty()) {
-            toast(getString(R.string.no_entries))
+            toast(getString(if (modeAll) R.string.no_entries else R.string.error_entry_not_found))
             finish()
             return
         }
@@ -83,7 +86,10 @@ class ExportQrActivity : Activity() {
         super.onResume()
         // 退到后台超过宽限期再回来时结束导出会话（回到主页重新验证）
         window.decorView.post {
-            if (!isFinishing && !isDestroyed && !AuthGate.isVerified()) finish()
+            if (!isFinishing && !isDestroyed && !AuthGate.isVerified()) {
+                toast(getString(R.string.auth_expired))
+                finish()
+            }
         }
     }
 
@@ -93,16 +99,17 @@ class ExportQrActivity : Activity() {
         super.onSaveInstanceState(outState)
     }
 
-    private fun loadItems() {
-        items = try {
-            if (modeAll) {
+    private fun loadItems(): Boolean {
+        return try {
+            items = if (modeAll) {
                 VaultStore.entries(this)
             } else {
                 listOfNotNull(VaultStore.find(this, intent.getStringExtra(EXTRA_ENTRY_ID)))
             }
+            true
         } catch (e: Exception) {
             toast(getString(R.string.vault_load_failed, e.displayMessage(this)))
-            emptyList()
+            false
         }
     }
 
@@ -124,8 +131,17 @@ class ExportQrActivity : Activity() {
     /** 复制当前条目的 otpauth 文本（与二维码内容一致）。 */
     private fun copyCurrentText() {
         if (index !in items.indices) return
-        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("otpauth", OtpauthUri.build(items[index])))
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        if (clipboard == null) {
+            toast(getString(R.string.clipboard_unavailable))
+            return
+        }
+        try {
+            clipboard.setPrimaryClip(ClipData.newPlainText("otpauth", OtpauthUri.build(items[index])))
+        } catch (_: Exception) {
+            toast(getString(R.string.clipboard_copy_failed))
+            return
+        }
         toast(getString(R.string.text_copied))
     }
 

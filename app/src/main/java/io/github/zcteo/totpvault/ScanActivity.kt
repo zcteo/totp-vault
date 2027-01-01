@@ -49,7 +49,8 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastDecodeAt = 0L
     private var handled = false
-    private var nonOtpWarned = false
+    @Volatile
+    private var lastWarnedText: String? = null
     private var permissionDenied = false
     private var permanentlyDenied = false
     private var previewSize: Size? = null
@@ -343,8 +344,9 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             if (hits.isEmpty()) return
             val otp = hits.filter { it.text.startsWith("otpauth://", ignoreCase = true) }
             if (otp.isEmpty()) {
-                if (!nonOtpWarned) {
-                    nonOtpWarned = true
+                val text = hits.firstOrNull()?.text ?: return
+                if (text != lastWarnedText) {
+                    lastWarnedText = text
                     mainHandler.post { toast(getString(R.string.not_totp_qr)) }
                 }
                 return
@@ -371,7 +373,10 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         try {
             OtpauthUri.parse(text)
         } catch (e: Exception) {
-            toast(getString(R.string.unsupported_qr, e.displayMessage(this)))
+            if (text != lastWarnedText) {
+                lastWarnedText = text
+                toast(getString(R.string.unsupported_qr, e.displayMessage(this)))
+            }
             handled = false
             return
         }
