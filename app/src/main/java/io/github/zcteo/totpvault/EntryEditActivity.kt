@@ -183,7 +183,7 @@ class EntryEditActivity : Activity() {
 
     private fun exportQr() {
         val id = entryId ?: return
-        AuthGate.authenticate(
+        AuthGate.authenticateForExport(
             activity = this,
             title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),

@@ -48,7 +48,7 @@ class ImportExportActivity : Activity() {
             toast(getString(R.string.no_entries))
             return
         }
-        AuthGate.authenticate(
+        AuthGate.authenticateForExport(
             activity = this,
             title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
@@ -68,7 +68,7 @@ class ImportExportActivity : Activity() {
             toast(getString(R.string.no_entries))
             return
         }
-        AuthGate.authenticate(
+        AuthGate.authenticateForExport(
             activity = this,
             title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),
@@ -103,7 +103,7 @@ class ImportExportActivity : Activity() {
             toast(getString(R.string.no_entries))
             return
         }
-        AuthGate.authenticate(
+        AuthGate.authenticateForExport(
             activity = this,
             title = getString(R.string.auth),
             subtitle = getString(R.string.auth_subtitle_export),

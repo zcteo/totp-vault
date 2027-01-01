@@ -62,6 +62,25 @@ object AuthGate {
         }
     }
 
+    /** 导出专用：设备已设置安全锁屏时必须验证；未设置安全锁屏时直接放行。 */
+    fun authenticateForExport(
+        activity: Activity,
+        title: String,
+        subtitle: String,
+        onSuccess: () -> Unit,
+        onCancel: (String) -> Unit
+    ) {
+        if (!isDeviceSecure(activity)) {
+            onSuccess()
+            return
+        }
+        authenticate(activity, title, subtitle, onSuccess, onCancel)
+    }
+
+    /** 导出页会话是否有效：未设置安全锁屏时直接允许；有安全锁屏时需仍处于已验证状态。 */
+    fun isExportSessionValid(context: Context): Boolean =
+        !isDeviceSecure(context) || isVerified()
+
     @Suppress("DEPRECATION")
     fun authenticate(
         activity: Activity,

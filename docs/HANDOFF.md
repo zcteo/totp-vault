@@ -39,7 +39,7 @@
 
 ### 文件导入导出与加密
 
-- 入口：设置 →「导入导出」→ `ImportExportActivity`：导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」；三个导出入口都先经过 `AuthGate` 验证。
+- 入口：设置 →「导入导出」→ `ImportExportActivity`：导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」；三个导出入口都先经过 `AuthGate.authenticateForExport`：设备已设置安全锁屏时验证，未设置时直接导出。
 - `ExportQrActivity`：单项/全部二维码页；`MODE_ALL` 逐条翻页，不再自动复制全部文本；每页「复制文本」复制当前明文 `otpauth://`；点击二维码切换亮度。
 - 导出到剪贴板：验证后使用 `OtpauthUri.buildLines(entries)` 复制全部条目明文（每行一个），用 `TextDialog` 弹窗提示「已复制 N 条文本」（标题「成功」、按钮「确定」，不 toast）；列表为空时与另外两个导出入口一致 toast「还没有验证码」；读取失败、身份验证取消/失败、剪贴板不可用或复制异常统一 toast 提示原因（与二维码导出、导出到文件、主页及导出二维码页的复制操作一致）。
 - `ExportFileActivity`：单页完成导出到文件；默认密码加密，两个密码框（密码/再次输入密码）；下方复选框「明文导出（不推荐）」用 `failure` 红色加粗；勾选后弹 `PlaintextExportDialog` 安全提醒弹窗（标题加粗「安全提醒」、正文和确认按钮使用红色），确认按钮经过 5 秒倒计时后才可点击，取消会恢复未勾选；确认后清空并禁用两个密码框（`bg_input_disabled` 深色背景 + 眼睛图标变暗），主按钮变为红色「导出明文文件」；密码框右侧眼睛图标可切换显示/隐藏密码；页面固定提示「密码忘记后无法恢复」；`ACTION_CREATE_DOCUMENT` 选择保存位置；加密/写入期间显示不可取消的 `BlockingProgressDialog` 阻塞蒙版，导出成功或失败后用 `TextDialog`（标题「成功/失败」、按钮「确定」）提示，不 toast；默认文件名 `totpvault-YYYYMMDD-HHmmss.totpvault`，MIME `application/json`；加密/写入在后台线程执行，密码不保存到 `Intent` / `Bundle` / `onSaveInstanceState`，页面销毁时清空；两个密码框都在失焦时按与点击导出相同的顺序校验（先密码规则，再两次输入一致性），列表读取失败 toast 后直接退出（不再追加「还没有验证码」）；`onResume` 发现 `AuthGate` 已失效时 toast「身份验证已失效，请重新验证」并退出。
@@ -55,9 +55,9 @@
 ### 身份验证与截屏
 
 - `AuthGate`：优先平台 `BiometricPrompt`（`BIOMETRIC_WEAK | DEVICE_CREDENTIAL`，`setConfirmationRequired(false)`）；`activity.getSystemService(BiometricManager::class.java)?.canAuthenticate(...) == BIOMETRIC_SUCCESS` 才走 Prompt，否则回退 `KeyguardManager.createConfirmDeviceCredentialIntent` + `startActivityForResult`，各 Activity 的 `onActivityResult` 必须调用 `AuthGate.onActivityResult(requestCode, resultCode)`。
-- 设备未设置安全锁屏（`KeyguardManager.isDeviceSecure == false`）→ 回调取消并提示设置锁屏，不绕过。
+- 设备未设置安全锁屏（`KeyguardManager.isDeviceSecure == false`）→ 导出专用入口 `AuthGate.authenticateForExport` 直接调用 `onSuccess()`（不提示、不弹窗）；主页「打开应用时验证身份」使用的 `AuthGate.authenticate` 仍回调取消并提示设置锁屏。
 - `AuthGate` 记录 `verifiedAt` 与 App 前后台时间（`TotpApp` 通过 `ActivityLifecycleCallbacks` 统计 resumed Activity 数：从 0 变 1 调 `onAppForeground()`，从 1 变 0 调 `onAppBackground()`）；`GRACE_MS = 60_000L`；`requiresAuth()` = 未验证过，或退后台超过 60 秒且期间未重新验证。
-- 验证时机：单项导出每次必须验证；设置中的二维码导出、导出到剪贴板、导出到文件开始时各验证一次（`ExportQrActivity` / `ExportFileActivity` 的 `onResume` 后若 `AuthGate.isVerified()` 已失效则 toast「身份验证已失效，请重新验证」并 `finish()`；`ExportFileActivity` 从 SAF 返回的成功结果允许完成本次已在进行的导出，取消则重新检查）；各页面 `AuthGate` 取消/失败统一 toast 提示（主页同时在锁定页显示原因）；主页在 `Prefs.requireAuthOnOpen == true` 且 `AuthGate.requiresAuth()` 为 true 时显示锁定页并验证（冷启动必然验证；退到后台超过 60 秒再回来也会重新验证，一直在 App 内不重复验证）。
+- 验证时机：设备已设置安全锁屏时，单项导出每次必须验证；设置中的二维码导出、导出到剪贴板、导出到文件开始时各验证一次（`ExportQrActivity` / `ExportFileActivity` 的 `onResume` 后若 `AuthGate.isExportSessionValid(this)` 为 false 则 toast「身份验证已失效，请重新验证」并 `finish()`；`isExportSessionValid` = 未设置安全锁屏或 `AuthGate.isVerified()`；`ExportFileActivity` 从 SAF 返回的成功结果允许完成本次已在进行的导出，取消则重新检查）；设备未设置安全锁屏时上述导出直接放行，导出页 `onResume` 也不会因未验证而关闭。各页面 `AuthGate` 取消/失败统一 toast 提示（主页同时在锁定页显示原因）；主页在 `Prefs.requireAuthOnOpen == true` 且 `AuthGate.requiresAuth()` 为 true 时显示锁定页并验证（冷启动必然验证；退到后台超过 60 秒再回来也会重新验证，一直在 App 内不重复验证）。
 - 「打开应用时验证身份」开关默认关闭；无安全锁屏时不允许开启。
 - **禁止截屏**：由 `Prefs.blockScreenshots`（默认 true）控制全 App；`ScreenPolicy.apply(activity)` 在 `TotpApp` 的 `onActivityCreated` / `onActivityResumed` 中统一加/去 `FLAG_SECURE`；`SettingsActivity` 切换开关时立即对自身 `ScreenPolicy.apply(this)`。导出页不再单独固定 `FLAG_SECURE`。
 - 扫码流程不写日志；导出只写入用户通过系统文件选择器明确选择的文件，不记录密钥、otpauth 或导出内容。
@@ -90,12 +90,12 @@
   - 保存成功（add/update）→ 立即 toast「已保存」并 `finish()`（不等待写盘）；删除成功 → 立即 toast「已删除」并 `finish()`；重复/校验失败有 toast；编辑已有条目只读名称/账户并沿用原密钥/算法/位数/周期（不校验隐藏字段）；手动添加/确认添加时周期为空、非数字或超出 1–300 均 toast「周期必须在 1–300 秒之间」，不再静默回退 30；`saving` 标志防重复点击。`VaultStore` 写操作立即更新内存缓存，加密 + fsync 由内部单线程队列异步执行，写盘失败在主线程 toast「保存失败」。
   - 键盘：root insets 监听设置 `padding`，底部取 `max(bars.bottom, ime.bottom)`（判断**四个方向** padding 是否变化再 `setPadding`，勿只判断 bottom，否则 gesture nav 下 top padding 不生效）；IME 弹出时 `view.post { currentFocus.requestRectangleOnScreen(...) }` 把聚焦输入框滚到键盘上方。
 - **`TextImportActivity`**：FAB 菜单「文本导入」打开的二级页；toolbar 返回 + 标题「文本导入」；白色卡片内多行输入框 `text_input`（hint「粘贴 otpauth 链接，每行一个」）+ `ButtonFilled`「导入」（`import_button`）；不自动读取剪贴板，由用户自行粘贴/输入；点「导入」用 `OtpauthUri.parseLines` 解析：空文本 toast「请粘贴或输入文本」；全部解析失败时弹 `TextDialog` 展示强类型错误（每条「第 N 行：错误」+ 原始行文本），不再 toast；无失败行时，1 条跳 `EntryEditActivity` 确认页，多条弹 `ConfirmDialog`（「总共检测到 N 个账号，是否导入」/「取消」「导入」）；有成功有失败时弹 `ConfirmDialog`（「总共检测到 N 个账号，M 行解析失败，是否导入」，附中性按钮「查看解析失败的文本」→ `TextDialog` 同样展示失败行），确认「导入」后单条跳确认页、多条 `VaultStore.addAll` 批量导入并 toast 结果；导入有新增后 `finish()` 回主页；insets 监听含 IME（同 `EntryEditActivity`）。
-- **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；`MODE_ALL` 顺序与主页列表一致；不再自动复制全部文本（已拆到「导出到剪贴板」）；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isVerified()) { toast 已失效; finish() } }`；读取数据失败只 toast「无法读取数据」并退出，`MODE_ALL` 无条目 toast「还没有验证码」、单项条目不存在 toast「条目不存在」；「复制文本」剪贴板不可用/异常 toast 原因。
+- **`ExportQrActivity`**（`EXTRA_MODE=single|all`、`EXTRA_ENTRY_ID`；`onSaveInstanceState` 保存当前 index）：白色圆角卡片内二维码 + 名称 + 页码 + `ButtonTonal`「复制文本」（复制当前条目的 otpauth URI 到剪贴板，toast「已复制文本」）+ `ButtonFilled`「下一个/完成」（最后一项显示「完成」）；`MODE_ALL` 顺序与主页列表一致；不再自动复制全部文本（已拆到「导出到剪贴板」）；点击二维码（`qr_card`）切换窗口最高亮度（`screenBrightness = BRIGHTNESS_OVERRIDE_FULL`），再次点击还原为系统亮度（`BRIGHTNESS_OVERRIDE_NONE`），`bright` 状态随 `onSaveInstanceState` 保存；截屏由全局 `blockScreenshots` 控制；`onResume` 里 `decorView.post { if (!AuthGate.isExportSessionValid(this)) { toast 已失效; finish() } }`（未设置安全锁屏时直接允许）；读取数据失败只 toast「无法读取数据」并退出，`MODE_ALL` 无条目 toast「还没有验证码」、单项条目不存在 toast「条目不存在」；「复制文本」剪贴板不可用/异常 toast 原因。
 - **`SettingsActivity`**：每个设置项单独一张卡片（不合并）：第一张「主题」入口行（`theme_row`，副标题 `theme_summary` 显示当前选择，`onResume` 刷新）→ 弹窗 `ThemeDialog`；「打开应用时验证身份」`Switch`；「禁止截屏」`Switch`；「导入导出」行 → `ImportExportActivity`；「关于」行 → `AboutActivity`（后两行带 `ic_chevron`）；`onActivityResult` 调 `AuthGate.onActivityResult`。
 - **主题弹窗 `ThemeDialog`**（`dialog_theme.xml` + `Theme.TotpVault.Dialog`）：标题「主题」+ `RadioGroup`「跟随系统」「浅色模式」「深色模式」+「取消」；打开时按 `Prefs.themeMode` 回显选中项，点击选项立即保存 `Prefs.theme_mode`、关闭弹窗并调 `ThemeController.apply(activity)`（由系统重建 Activity 应用新主题；点已选项仅关闭）。
-- **`ImportExportActivity`**：设置里的「导入导出」二级页；导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」。二维码导出启动 `ExportQrActivity`（`MODE_ALL`），导出到剪贴板复制全部明文，导出到文件启动 `ExportFileActivity`，三者均先 `AuthGate` 验证；从文件导入使用 `ACTION_OPEN_DOCUMENT`，读取上限 10 MiB，解析 `ExportFileCodec`，加密文件弹 `PasswordDialog`，解密后交给 `ImportFlow`；`onActivityResult` 同时处理 `REQ_OPEN_FILE` 和 `AuthGate.onActivityResult`；三个导出入口在无验证码、读取失败、身份验证取消时统一 toast，从文件导入的空内容/解密失败提示也统一为 toast，密码错误仍保留 `PasswordDialog` 内联错误。
-- **`ExportFileActivity`**：单页导出到文件；默认密码加密，支持「明文导出（不推荐）」复选框；密码校验用 `PasswordRules`（两个输入框失焦与点击导出时都校验）；`ACTION_CREATE_DOCUMENT` 选择位置后后台写文件；后台加密/写入期间禁用按钮，成功后清空密码并 `finish()`；密码字段 `saveEnabled=false`，不进入实例状态；从 SAF 返回后处理 `skipAuthCheckOnce`，取消时重新受 `AuthGate.isVerified()` 约束。
-- **`AboutActivity`**：应用图标（`ic_launcher`）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+ 入口行「检查更新」（副标题「选择 GitHub 或 Gitee 打开对应页面查看最新版本」）→ 弹窗 `UpdateSourceDialog`（`dialog_update_source.xml`：标题「检查更新」+ 单选项「GitHub」「Gitee」+「取消」，点选后关闭弹窗并用默认浏览器打开对应页面：GitHub 为发行版页 `https://github.com/zcteo/totp-vault/releases`，Gitee 为仓库首页 `https://gitee.com/zcteo/totp-vault`）；先探测默认浏览器（用 `http://example.com` 的 `resolveActivity` / `queryIntentActivities`，manifest 用 `<queries>` 声明 http VIEW 查询）并用 `setPackage` 显式指定浏览器打开，避免 github.com 链接被 GitHub App 的 App Link 拦截；探测不到时回退系统默认处理，无浏览器 toast「无法打开浏览器」。应用本身不联网、不加 `INTERNET` 权限。+「导出始终需要验证身份」说明卡片 +「数据安全」说明卡片。
+- **`ImportExportActivity`**：设置里的「导入导出」二级页；导出分组「二维码导出」「导出到剪贴板」「导出到文件」，导入分组「从文件导入」。二维码导出启动 `ExportQrActivity`（`MODE_ALL`），导出到剪贴板复制全部明文，导出到文件启动 `ExportFileActivity`，三者均先经 `AuthGate.authenticateForExport`（有安全锁屏时验证，无安全锁屏时直接导出）；从文件导入使用 `ACTION_OPEN_DOCUMENT`，读取上限 10 MiB，解析 `ExportFileCodec`，加密文件弹 `PasswordDialog`，解密后交给 `ImportFlow`；`onActivityResult` 同时处理 `REQ_OPEN_FILE` 和 `AuthGate.onActivityResult`；三个导出入口在无验证码、读取失败、身份验证取消时统一 toast，从文件导入的空内容/解密失败提示也统一为 toast，密码错误仍保留 `PasswordDialog` 内联错误。
+- **`ExportFileActivity`**：单页导出到文件；默认密码加密，支持「明文导出（不推荐）」复选框；密码校验用 `PasswordRules`（两个输入框失焦与点击导出时都校验）；`ACTION_CREATE_DOCUMENT` 选择位置后后台写文件；后台加密/写入期间禁用按钮，成功后清空密码并 `finish()`；密码字段 `saveEnabled=false`，不进入实例状态；从 SAF 返回后处理 `skipAuthCheckOnce`，取消时重新受 `AuthGate.isExportSessionValid(this)` 约束（无安全锁屏时直接允许）。
+- **`AboutActivity`**：应用图标（`ic_launcher`）+ `app_name` + 版本（`PackageManager`，`版本 %1$s`）+ 入口行「检查更新」（副标题「选择 GitHub 或 Gitee 打开对应页面查看最新版本」）→ 弹窗 `UpdateSourceDialog`（`dialog_update_source.xml`：标题「检查更新」+ 单选项「GitHub」「Gitee」+「取消」，点选后关闭弹窗并用默认浏览器打开对应页面：GitHub 为发行版页 `https://github.com/zcteo/totp-vault/releases`，Gitee 为仓库首页 `https://gitee.com/zcteo/totp-vault`）；先探测默认浏览器（用 `http://example.com` 的 `resolveActivity` / `queryIntentActivities`，manifest 用 `<queries>` 声明 http VIEW 查询）并用 `setPackage` 显式指定浏览器打开，避免 github.com 链接被 GitHub App 的 App Link 拦截；探测不到时回退系统默认处理，无浏览器 toast「无法打开浏览器」。应用本身不联网、不加 `INTERNET` 权限。+「导出前验证身份」说明卡片（说明有安全锁屏时导出前需验证、无安全锁屏时直接允许） +「数据安全」说明卡片。
 - **确认弹窗 `ConfirmDialog`**（`dialog_confirm.xml` + `Theme.TotpVault.Dialog`）：应用风格白卡弹窗（文案 + 可选中性文字按钮 `dialog_neutral` +「取消」+ 确认按钮；`destructive=true` 时用 `bg_button_danger` 红色），点外部/返回可取消；用于文本导入的批量确认/部分解析失败确认（「总共检测到 N 个账号，是否导入」/「总共检测到 N 个账号，M 行解析失败，是否导入」+「查看解析失败的文本」，确认按钮「导入」）和删除确认（「删除后无法恢复，确定要删除吗？」，确认按钮红色「删除」）。
 - **文本弹窗 `TextDialog`**（`dialog_text.xml` + `Theme.TotpVault.Dialog`）：应用风格白卡弹窗，可选中/可滚动文本 +「关闭」；用于查看解析失败的文本。
 - **`ScanActivity`**：黑色预览 + 居中取景框（`bg_scan_frame`）+ 顶部白色返回箭头与标题 + 底部提示；进入页面无相机权限时自动 `requestPermissions` 弹系统权限请求，被拒绝后才显示浅色引导页（圆底锁图标 + 「相机权限已被拒绝」；可再询问时按钮「授予相机权限」，永久拒绝时按钮「前往设置」）；`permissionDenied` / `permanentlyDenied` 随 `onSaveInstanceState` 保存；检测到多个 otpauth 码时冻结画面并显示 `QrOverlayView` 选择遮罩（变暗 + 二维码中心圆形箭头 + 顶部「取消」+ 底部提示），点箭头跳 `EntryEditActivity` 确认。
@@ -128,7 +128,7 @@
 | `TotpApp.kt` | Application：统计 App 前后台（驱动 AuthGate 60 秒宽限）、统一应用 ScreenPolicy |
 | `TotpGenerator.kt` / `Base32.kt` / `OtpauthUri.kt` / `TotpEntry.kt` | TOTP 算法、Base32、otpauth URI 编解码、条目模型 |
 | `MasterKey.kt` / `VaultStore.kt` | AndroidKeyStore 主 key、AES-GCM 加密存储、重复判定、`reorder` |
-| `AuthGate.kt` | 生物识别 / 锁屏密码验证与 60 秒前后台宽限 |
+| `AuthGate.kt` | 生物识别 / 锁屏密码验证、导出无锁屏放行与 60 秒前后台宽限 |
 | `QrCodec.kt` | ZXing 二维码生成、Y 平面单码/多码解码、Bitmap 解码 |
 | `QrOverlayView.kt` | 扫码页多码选择遮罩（变暗、二维码中心圆形箭头、取消、底部提示） |
 | `CountdownRingView.kt` | 条目倒计时环（细环 + 中心数字 + 顺时针收） |
@@ -166,7 +166,7 @@
   4. 单项导出：弹出 BiometricPrompt（或锁屏凭证页），通过后显示二维码；取消/失败不显示；再次导出需重新验证；
   5. 二维码导出：验证一次 → 第 1 条 → 「下一个」逐条到「完成」；导出页返回后重进需重新验证；
   6. 「打开应用时验证身份」：冷启动验证、退后台 <60 秒不验证、>60 秒验证；关闭后不验证；导出页退后台 >60 秒回来会退出；
-  7. 设备未设置锁屏时：导出被拒绝并提示；设置页开关不能开启；
+  7. 设备未设置锁屏时：单项二维码、全部二维码、导出到剪贴板、导出到文件均直接允许导出，无提示；导出页退后台回来不退出；设置页「打开应用时验证身份」开关不能开启；另有安全锁屏的设备导出仍需验证；
   8. 「禁止截屏」开/关切换立即生效；开启时导出页等无法截屏、最近任务不显示内容；
   9. 杀掉进程重启后数据仍在（AndroidKeyStore 主 key 正常解密）；
   10. StrongBox 设备确认主 key 生成在 StrongBox，不支持时回退 TEE；`adb shell dumpsys keystore` 可辅助确认；

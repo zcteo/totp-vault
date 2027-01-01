@@ -191,7 +191,7 @@ class ExportFileActivity : Activity() {
             skipAuthCheckOnce = false
             return
         }
-        if (!pickerOpen && !AuthGate.isVerified()) {
+        if (!pickerOpen && !AuthGate.isExportSessionValid(this)) {
             clearPending()
             clearPasswordFields()
             toast(getString(R.string.auth_expired))

@@ -112,8 +112,8 @@
     <string name="theme_follow_system">跟随系统</string>
     <string name="theme_light">浅色模式</string>
     <string name="theme_dark">深色模式</string>
-    <string name="settings_export_note_title">导出始终需要验证身份</string>
-    <string name="settings_export_note_body">单个条目导出二维码，以及设置「导入导出」中的二维码、剪贴板和文件导出，在开始前都需要验证锁屏密码或生物识别。</string>
+    <string name="settings_export_note_title">导出前验证身份</string>
+    <string name="settings_export_note_body">设备已设置安全锁屏时，单个条目导出二维码，以及设置「导入导出」中的二维码、剪贴板和文件导出，在开始前都需要验证锁屏密码或生物识别；设备未设置安全锁屏时直接允许导出。</string>
     <string name="settings_security_note_title">数据安全</string>
     <string name="settings_security_note_body">条目数据使用 AES-256-GCM 加密后保存在应用私有目录；主加密 key 生成并保存在 AndroidKeyStore（设备支持时优先使用 StrongBox 安全芯片），不可导出。导出到文件时可使用密码加密，密码忘记后无法恢复，本应用不提供找回或重置手段。卸载应用或清除数据会永久删除已保存的验证码。</string>
     <string name="need_device_lock">请先在系统设置中设置锁屏密码</string>

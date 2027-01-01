@@ -86,7 +86,7 @@ class ExportQrActivity : Activity() {
         super.onResume()
         // 退到后台超过宽限期再回来时结束导出会话（回到主页重新验证）
         window.decorView.post {
-            if (!isFinishing && !isDestroyed && !AuthGate.isVerified()) {
+            if (!isFinishing && !isDestroyed && !AuthGate.isExportSessionValid(this)) {
                 toast(getString(R.string.auth_expired))
                 finish()
             }
